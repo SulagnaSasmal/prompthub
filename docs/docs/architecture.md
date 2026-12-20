@@ -11,7 +11,7 @@ This document describes the PromptHub system architecture for engineers integrat
 | Frontend | Next.js 15 + TypeScript + Tailwind CSS | SSR dashboard, component reuse, fast iteration |
 | Backend | Python FastAPI | Async, typed, automatic OpenAPI generation |
 | Database | PostgreSQL | Relational integrity for version/evaluation/test graph; JSONB for flexible metadata |
-| Auth | JWT with role claims (python-jose, bcrypt) | Sufficient for v1; SSO-ready interface boundary |
+| Auth | JWT with role claims (PyJWT, bcrypt) | Sufficient for v1; SSO-ready interface boundary |
 | ORM | SQLAlchemy 2.0 + Alembic migrations | Type-safe models, declarative schema, zero-downtime migrations |
 | Container | Docker + docker-compose | One-command local stack |
 
