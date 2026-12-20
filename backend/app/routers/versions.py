@@ -1,5 +1,4 @@
 import difflib
-from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -16,7 +15,7 @@ from app.services import workflow
 router = APIRouter(prefix="/api/v1", tags=["versions"])
 
 
-@router.get("/prompts/{prompt_id}/versions", response_model=List[VersionOut])
+@router.get("/prompts/{prompt_id}/versions", response_model=list[VersionOut])
 def list_versions(prompt_id: UUID, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return db.query(Version).filter(Version.prompt_id == prompt_id).order_by(Version.created_at.desc()).all()
 

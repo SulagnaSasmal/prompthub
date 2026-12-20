@@ -1,7 +1,17 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, JSON, String, Text, TIMESTAMP, Uuid
+from sqlalchemy import (
+    JSON,
+    TIMESTAMP,
+    Boolean,
+    Column,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
@@ -38,7 +48,7 @@ class Run(Base):
     style_profile_applied = Column(Uuid(as_uuid=True), ForeignKey("style_profiles.style_profile_id"), nullable=True)
     governance_result = Column(String(10), nullable=False, default="Pass")
     blocked_reason = Column(Text, nullable=True)
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     version = relationship("Version", back_populates="runs")
     runner = relationship("User", foreign_keys=[run_by])
@@ -53,7 +63,7 @@ class RunRating(Base):
     rated_by = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
     tags = Column(JSON().with_variant(JSONB, "postgresql"), nullable=False, default=list)
     comment = Column(Text, nullable=True)
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     run = relationship("Run", back_populates="ratings")
     rater = relationship("User", foreign_keys=[rated_by])
@@ -82,7 +92,7 @@ class StyleProfile(Base):
     owner_id = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
     status = Column(String(20), nullable=False, default="Draft")
     version_number = Column(String(10), nullable=False, default="1.0")
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     owner = relationship("User", foreign_keys=[owner_id])
     rules = relationship("StyleRule", back_populates="style_profile", cascade="all, delete-orphan")
@@ -109,6 +119,6 @@ class Comment(Base):
     target_id = Column(Uuid(as_uuid=True), nullable=False)
     author_id = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
     body = Column(Text, nullable=False)
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     author = relationship("User", foreign_keys=[author_id])

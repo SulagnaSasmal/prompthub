@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import Column, String, Text, ForeignKey, TIMESTAMP, Uuid
+from sqlalchemy import TIMESTAMP, Column, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -19,7 +19,7 @@ class TestCase(Base):
     evidence = Column(Text, nullable=True)
     tested_by = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=True)
     tested_at = Column(TIMESTAMP(timezone=True), nullable=True)
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     version = relationship("Version", back_populates="test_cases")
     tester = relationship("User", foreign_keys=[tested_by])

@@ -1,4 +1,3 @@
-from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -56,6 +55,6 @@ def record_evaluation(
     return ev
 
 
-@router.get("/{version_id}/evaluations", response_model=List[EvaluationOut])
+@router.get("/{version_id}/evaluations", response_model=list[EvaluationOut])
 def list_evaluations(version_id: UUID, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return db.query(Evaluation).filter(Evaluation.version_id == version_id).order_by(Evaluation.run_number).all()

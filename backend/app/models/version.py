@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import Column, String, Text, ForeignKey, TIMESTAMP, Uuid
+from sqlalchemy import TIMESTAMP, Column, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -17,7 +17,7 @@ class Version(Base):
     change_summary = Column(String(255), nullable=False)
     status = Column(String(20), nullable=False, default="Draft")
     created_by = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
     # Lock prompt_text once submitted (status != Draft)
     submitted_at = Column(TIMESTAMP(timezone=True), nullable=True)
 

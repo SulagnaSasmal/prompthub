@@ -1,4 +1,3 @@
-from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -58,6 +57,6 @@ def record_governance_check(
     return check
 
 
-@router.get("/{version_id}/governance-checks", response_model=List[GovernanceCheckOut])
+@router.get("/{version_id}/governance-checks", response_model=list[GovernanceCheckOut])
 def list_governance_checks(version_id: UUID, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return db.query(GovernanceCheck).filter(GovernanceCheck.version_id == version_id).all()

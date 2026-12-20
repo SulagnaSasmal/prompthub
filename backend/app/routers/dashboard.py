@@ -1,3 +1,5 @@
+from datetime import UTC
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -54,8 +56,8 @@ def get_metrics(db: Session = Depends(get_db), _: User = Depends(get_current_use
     )
 
     # Failed prompts last 90 days
-    from datetime import datetime, timedelta, timezone
-    cutoff = datetime.now(timezone.utc) - timedelta(days=90)
+    from datetime import datetime, timedelta
+    cutoff = datetime.now(UTC) - timedelta(days=90)
     from app.models.workflow_log import WorkflowLog
     failed_transitions = (
         db.query(WorkflowLog)
@@ -89,7 +91,7 @@ def get_metrics(db: Session = Depends(get_db), _: User = Depends(get_current_use
         "average_quality_score": avg_score,
         "open_governance_flags": open_flags,
         "retired_prompts": retired,
-        "failed_prompts_last_90_days": len(set(t.version_id for t in failed_transitions)),
+        "failed_prompts_last_90_days": len({t.version_id for t in failed_transitions}),
         "risk_distribution": risk_dist,
         "prompts_by_category": {cat: cnt for cat, cnt in category_counts},
         "most_viewed": [

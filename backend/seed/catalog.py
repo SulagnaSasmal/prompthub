@@ -5,20 +5,21 @@ versions (following the spec's progression pattern), evaluations, test suites, a
 Run:  python -m seed.catalog
 Requires DATABASE_URL env var pointing to a running PostgreSQL instance.
 """
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
-from app.models.user import User
-from app.models.prompt import Prompt
-from app.models.version import Version
 from app.models.evaluation import Evaluation
-from app.models.test_case import TestCase
 from app.models.governance import GovernanceCheck
+from app.models.prompt import Prompt
+from app.models.test_case import TestCase
+from app.models.user import User
+from app.models.version import Version
 from app.models.workflow_log import WorkflowLog
 from app.models.workflow_v2 import Example, Variable
 
@@ -876,7 +877,7 @@ def seed():
                     change_summary=vd["summary"],
                     created_by=author.user_id,
                     status=status,
-                    submitted_at=datetime.now(timezone.utc),
+                    submitted_at=datetime.now(UTC),
                 )
                 db.add(v)
                 db.flush()
@@ -926,7 +927,7 @@ def seed():
                             result="Pass",
                             evidence="Verified in evaluation run",
                             tested_by=reviewer.user_id,
-                            tested_at=datetime.now(timezone.utc),
+                            tested_at=datetime.now(UTC),
                         )
                         db.add(tc)
 

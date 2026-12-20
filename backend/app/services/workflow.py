@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -135,12 +135,11 @@ def transition(
         raise HTTPException(status_code=403, detail=f"Role(s) required: {allowed_roles}")
 
     # Separation of duties: author cannot be sole reviewer/approver
-    if to_status in ("Testing", "Production"):
-        if str(version.created_by) == str(actor_id):
-            raise HTTPException(
-                status_code=403,
-                detail="Separation of duties: the version author cannot approve their own version",
-            )
+    if to_status in ("Testing", "Production") and str(version.created_by) == str(actor_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Separation of duties: the version author cannot approve their own version",
+        )
 
     # Pre-transition checks
     if to_status == "In Review":
@@ -185,7 +184,7 @@ def transition(
         prompt.status = "Production"
 
     if to_status == "In Review" and version.submitted_at is None:
-        version.submitted_at = datetime.now(timezone.utc)
+        version.submitted_at = datetime.now(UTC)
 
     _log(version, from_status, to_status, actor_id, comment, db)
     record_audit_event(

@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import List
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -13,7 +12,7 @@ class PromptCreate(BaseModel):
     owner_id: UUID | None = None
     target_model: str
     risk_level: str = "Medium"
-    tags: List[str] = []
+    tags: list[str] = []
     task_type: str = "General Writing"
     usage_notes: str = ""
     style_profile_id: UUID | None = None
@@ -26,7 +25,7 @@ class PromptUpdate(BaseModel):
     owner_id: UUID | None = None
     target_model: str | None = None
     risk_level: str | None = None
-    tags: List[str] | None = None
+    tags: list[str] | None = None
     task_type: str | None = None
     usage_notes: str | None = None
     style_profile_id: UUID | None = None
@@ -43,7 +42,7 @@ class PromptOut(BaseModel):
     current_version: str | None
     target_model: str
     risk_level: str
-    tags: List[str]
+    tags: list[str]
     task_type: str
     usage_notes: str
     style_profile_id: UUID | None

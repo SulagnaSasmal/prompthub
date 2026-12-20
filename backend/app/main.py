@@ -1,10 +1,22 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import models as _models
 from app.core.config import settings
 from app.core.database import Base, engine
-from app import models as _models
-from app.routers import auth, audit, dashboard, evaluations, governance, prompts, tests, versions, webhooks, workflow_v2, workflow_v3
+from app.routers import (
+    audit,
+    auth,
+    dashboard,
+    evaluations,
+    governance,
+    prompts,
+    tests,
+    versions,
+    webhooks,
+    workflow_v2,
+    workflow_v3,
+)
 
 _ = _models
 

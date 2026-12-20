@@ -1,4 +1,3 @@
-from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -13,14 +12,14 @@ from app.schemas.prompt import PromptCreate, PromptOut, PromptUpdate
 router = APIRouter(prefix="/api/v1/prompts", tags=["prompts"])
 
 
-@router.get("", response_model=List[PromptOut])
+@router.get("", response_model=list[PromptOut])
 def list_prompts(
-    category: Optional[str] = Query(None),
-    status: Optional[str] = Query(None),
-    owner_id: Optional[UUID] = Query(None),
-    tag: Optional[str] = Query(None),
-    risk_level: Optional[str] = Query(None),
-    task_type: Optional[str] = Query(None),
+    category: str | None = Query(None),
+    status: str | None = Query(None),
+    owner_id: UUID | None = Query(None),
+    tag: str | None = Query(None),
+    risk_level: str | None = Query(None),
+    task_type: str | None = Query(None),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):

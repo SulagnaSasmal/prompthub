@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import Column, String, Text, ForeignKey, TIMESTAMP, Uuid
+from sqlalchemy import TIMESTAMP, Column, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -16,7 +16,7 @@ class WorkflowLog(Base):
     to_status = Column(String(20), nullable=False)
     actor_id = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
     comment = Column(Text, nullable=True)
-    logged_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    logged_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     version = relationship("Version", back_populates="workflow_logs")
     actor = relationship("User", foreign_keys=[actor_id])

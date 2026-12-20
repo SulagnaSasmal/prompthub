@@ -1,7 +1,16 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text, TIMESTAMP, Uuid
+from sqlalchemy import (
+    TIMESTAMP,
+    Boolean,
+    Column,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -17,7 +26,7 @@ class WebhookEndpoint(Base):
     event_type = Column(String(80), nullable=False, default="prompt.production_deployed")
     is_active = Column(Boolean, nullable=False, default=True)
     created_by = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     creator = relationship("User", foreign_keys=[created_by])
     deliveries = relationship("WebhookDelivery", back_populates="endpoint", cascade="all, delete-orphan")
@@ -36,7 +45,7 @@ class WebhookDelivery(Base):
     next_retry_at = Column(TIMESTAMP(timezone=True), nullable=True)
     last_status_code = Column(Integer, nullable=True)
     last_error = Column(Text, nullable=True)
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
     delivered_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
     endpoint = relationship("WebhookEndpoint", back_populates="deliveries")

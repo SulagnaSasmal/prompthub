@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import Column, ForeignKey, Integer, JSON, String, Text, TIMESTAMP, Uuid
+from sqlalchemy import JSON, TIMESTAMP, Column, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
@@ -27,11 +27,11 @@ class Prompt(Base):
     style_profile_id = Column(Uuid(as_uuid=True), ForeignKey("style_profiles.style_profile_id"), nullable=True)
     run_count = Column(Integer, nullable=False, default=0)
     created_by = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
-    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
     updated_at = Column(
         TIMESTAMP(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
     )
     view_count = Column(String(10), nullable=False, default="0")
 

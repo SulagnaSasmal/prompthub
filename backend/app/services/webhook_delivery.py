@@ -2,7 +2,7 @@ import difflib
 import hashlib
 import hmac
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import httpx
@@ -54,7 +54,7 @@ def build_deployment_payload(version: Version, actor_id: UUID, previous_version:
         else None,
         "diff": diff,
         "deployed_by": str(actor_id),
-        "deployed_at": datetime.now(timezone.utc).isoformat(),
+        "deployed_at": datetime.now(UTC).isoformat(),
     }
 
 
@@ -112,7 +112,7 @@ def attempt_delivery(db: Session, delivery: WebhookDelivery) -> WebhookDelivery:
             delivery.status = "Delivered"
             delivery.last_error = None
             delivery.next_retry_at = None
-            delivery.delivered_at = datetime.now(timezone.utc)
+            delivery.delivered_at = datetime.now(UTC)
         else:
             _mark_retry(delivery, f"HTTP {response.status_code}: {response.text[:500]}")
     except httpx.HTTPError as exc:
@@ -123,7 +123,7 @@ def attempt_delivery(db: Session, delivery: WebhookDelivery) -> WebhookDelivery:
 
 
 def retry_pending_deliveries(db: Session) -> list[WebhookDelivery]:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     deliveries = (
         db.query(WebhookDelivery)
         .filter(
@@ -144,4 +144,4 @@ def _mark_retry(delivery: WebhookDelivery, error: str):
         return
     delay_seconds = min(300, 2 ** delivery.attempt_count)
     delivery.status = "Pending"
-    delivery.next_retry_at = datetime.now(timezone.utc) + timedelta(seconds=delay_seconds)
+    delivery.next_retry_at = datetime.now(UTC) + timedelta(seconds=delay_seconds)

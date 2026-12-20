@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -27,7 +27,7 @@ _attempts: dict[str, list[datetime]] = {}
 
 
 def _rate_limit(key: str) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     window_start = now - timedelta(minutes=1)
     recent = [ts for ts in _attempts.get(key, []) if ts > window_start]
     if len(recent) >= settings.auth_rate_limit_per_minute:
@@ -79,7 +79,7 @@ def forgot_password(body: ForgotPasswordRequest, db: Session = Depends(get_db)):
     reset = PasswordResetToken(
         user_id=user.user_id,
         token_hash=_hash_reset_token(raw_token),
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=30),
+        expires_at=datetime.now(UTC) + timedelta(minutes=30),
     )
     db.add(reset)
     record_audit_event(db, event_type="password_reset.requested", target_type="user", target_id=user.user_id, payload={"email": body.email, "matched": True})
@@ -99,13 +99,13 @@ def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
         )
         .first()
     )
-    if not reset or _as_aware(reset.expires_at) < datetime.now(timezone.utc):
+    if not reset or _as_aware(reset.expires_at) < datetime.now(UTC):
         raise HTTPException(status_code=400, detail="Reset token is invalid or expired")
     user = db.query(User).filter(User.user_id == reset.user_id, User.is_active.is_(True)).first()
     if not user:
         raise HTTPException(status_code=400, detail="Reset token is invalid or expired")
     user.hashed_password = hash_password(body.new_password)
-    reset.used_at = datetime.now(timezone.utc)
+    reset.used_at = datetime.now(UTC)
     record_audit_event(db, event_type="password_reset.completed", target_type="user", target_id=user.user_id)
     db.commit()
     return {"message": "Password updated. You can sign in with the new password."}
@@ -117,5 +117,5 @@ def _hash_reset_token(token: str) -> str:
 
 def _as_aware(value: datetime) -> datetime:
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
+        return value.replace(tzinfo=UTC)
     return value

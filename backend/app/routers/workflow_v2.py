@@ -17,8 +17,16 @@ from app.models.prompt import Prompt
 from app.models.test_case import TestCase
 from app.models.user import User
 from app.models.version import Version
+from app.models.workflow_v2 import (
+    Comment,
+    Example,
+    Run,
+    RunRating,
+    StyleProfile,
+    StyleRule,
+    Variable,
+)
 from app.models.workflow_v3 import ExportEvent, ModelProvider, SourceReference
-from app.models.workflow_v2 import Comment, Example, Run, RunRating, StyleProfile, StyleRule, Variable
 from app.schemas.test_case import TestCaseOut
 from app.schemas.workflow_v2 import (
     CommentIn,
@@ -34,9 +42,9 @@ from app.schemas.workflow_v2 import (
     OpenApiDiffRequest,
     PromoteRequest,
     RatingIn,
+    RatingOut,
     ReviewQueueItemOut,
     RunExportOut,
-    RatingOut,
     RunOut,
     RunRequest,
     StyleCheckOut,
@@ -48,7 +56,11 @@ from app.schemas.workflow_v2 import (
     VariableOut,
 )
 from app.services.audit_service import record_audit_event
-from app.services.model_gateway import governance_block_reason, referenced_variables, run_configured_provider
+from app.services.model_gateway import (
+    governance_block_reason,
+    referenced_variables,
+    run_configured_provider,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["workflows-v2"])
 
@@ -745,7 +757,7 @@ def diff_openapi_sources(
     diff_markdown = "\n".join(
         ["# OpenAPI change summary", "", "## Added", *(f"- {item}" for item in added or ["None"]), "", "## Removed", *(f"- {item}" for item in removed or ["None"])]
     )
-    content_hash = hashlib.sha256(f"{base_content}\n---\n{head_content}".encode("utf-8")).hexdigest()
+    content_hash = hashlib.sha256(f"{base_content}\n---\n{head_content}".encode()).hexdigest()
     source_ref = SourceReference(
         provider="openapi-diff",
         locator=f"{base_reference} -> {head_reference}",

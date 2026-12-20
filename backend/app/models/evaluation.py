@@ -1,7 +1,15 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, Integer, Numeric, TIMESTAMP, Uuid
+from sqlalchemy import (
+    TIMESTAMP,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Integer,
+    Numeric,
+    Uuid,
+)
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -20,7 +28,7 @@ class Evaluation(Base):
     formatting_score = Column(Integer, nullable=False)
     overall_score = Column(Numeric(5, 2))
     evaluated_by = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
-    evaluated_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    evaluated_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     __table_args__ = (
         CheckConstraint("accuracy_score BETWEEN 1 AND 10", name="ck_accuracy"),

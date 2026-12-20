@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import Column, String, Text, ForeignKey, TIMESTAMP, Uuid
+from sqlalchemy import TIMESTAMP, Column, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -18,7 +18,7 @@ class GovernanceCheck(Base):
     result = Column(String(10), nullable=False)
     notes = Column(Text, nullable=True)
     checked_by = Column(Uuid(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
-    checked_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(timezone.utc))
+    checked_at = Column(TIMESTAMP(timezone=True), default=lambda: datetime.now(UTC))
 
     version = relationship("Version", back_populates="governance_checks")
     checker = relationship("User", foreign_keys=[checked_by])

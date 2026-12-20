@@ -1,5 +1,4 @@
-from datetime import datetime, timezone
-from typing import List
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -32,7 +31,7 @@ def add_test_case(
     return tc
 
 
-@router.get("/versions/{version_id}/tests", response_model=List[TestCaseOut])
+@router.get("/versions/{version_id}/tests", response_model=list[TestCaseOut])
 def list_test_cases(version_id: UUID, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return db.query(TestCase).filter(TestCase.version_id == version_id).all()
 
@@ -52,7 +51,7 @@ def record_test_result(
     tc.result = body.result
     tc.evidence = body.evidence
     tc.tested_by = current_user.user_id
-    tc.tested_at = datetime.now(timezone.utc)
+    tc.tested_at = datetime.now(UTC)
     db.commit()
     db.refresh(tc)
     return tc

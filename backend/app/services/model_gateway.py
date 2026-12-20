@@ -5,10 +5,9 @@ from typing import Any
 import httpx
 
 from app.models.version import Version
-from app.models.workflow_v3 import ModelProvider
 from app.models.workflow_v2 import StyleProfile
+from app.models.workflow_v3 import ModelProvider
 from app.services.secret_store import decrypt_secret
-
 
 TOKEN_RE = re.compile(r"{{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*}}")
 PII_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b|\b(?:\d[ -]*?){13,16}\b")

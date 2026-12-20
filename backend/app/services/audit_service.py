@@ -4,11 +4,11 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.models.workflow_v3 import AuditEvent
-from app.models.workflow_log import WorkflowLog
+from app.models.prompt import Prompt
 from app.models.user import User
 from app.models.version import Version
-from app.models.prompt import Prompt
+from app.models.workflow_log import WorkflowLog
+from app.models.workflow_v3 import AuditEvent
 from app.services.redaction import redact_sensitive
 
 

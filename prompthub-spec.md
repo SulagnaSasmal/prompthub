@@ -472,7 +472,7 @@ Production prompts are re-evaluated every 6 months, or immediately when the targ
 
 ## 13. Documentation Set
 
-This is where technical writing expertise becomes a structural advantage. The documentation is a first-class deliverable, structured as a docs-as-code portal (MkDocs Material recommended, mirroring the FinX stack).
+This is where technical writing expertise becomes a structural advantage. The documentation is a first-class deliverable, structured as a docs-as-code portal (MkDocs Material recommended).
 
 | Document | Audience | Contents |
 |----------|----------|----------|

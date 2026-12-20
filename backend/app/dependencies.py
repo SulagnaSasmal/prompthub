@@ -5,7 +5,12 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.permissions import Capability, allowed_roles_for, has_capability, parse_roles
+from app.core.permissions import (
+    Capability,
+    allowed_roles_for,
+    has_capability,
+    parse_roles,
+)
 from app.core.security import decode_token
 from app.models.user import User
 from app.services.audit_service import record_audit_event
