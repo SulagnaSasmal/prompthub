@@ -74,6 +74,7 @@ Two consecutive Hallucination governance check flags (Flag or Fail results) on t
 ## Operations
 
 **How do I run the full stack locally?**
+Copy `.env.example` to `.env`, set `SECRET_KEY` to your own random value, then run:
 ```bash
 docker-compose up --build
 ```
@@ -88,6 +89,7 @@ docker-compose exec api python -m seed.catalog
 **How do I export the audit log?**
 As an Approver: `GET /api/v1/audit/export`. The response is a CSV file.
 
-**What are the default credentials after seeding?**
-Password for all seeded users: `Prompthub2026!`
+**What are the demo accounts after seeding?**
+The seed command shows their password once. Set `SEED_PASSWORD` to choose it yourself.
+Earlier versions used one published password. It no longer works: run `python -m seed.admin <username> <email>` to set a new one.
 Usernames: `admin`, `author1`, `reviewer1`, `approver1`, `consumer1`

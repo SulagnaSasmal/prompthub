@@ -3,14 +3,14 @@ import hashlib
 import io
 import json
 import re
-from urllib.parse import urlparse
+from urllib.parse import quote, unquote, urlparse
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.config import settings
+from app.core.config import settings, split_list
 from app.core.database import get_db
 from app.dependencies import get_current_user, require_role
 from app.models.prompt import Prompt
@@ -61,6 +61,7 @@ from app.services.model_gateway import (
     referenced_variables,
     run_configured_provider,
 )
+from app.services.safe_http import BlockedAddressError, fetch_text
 
 router = APIRouter(prefix="/api/v1", tags=["workflows-v2"])
 
@@ -79,7 +80,7 @@ INTEGRATION_CAPABILITIES = [
         source="github",
         status="Working for public GitHub URLs",
         capabilities=["Fetch issue text", "Fetch pull request summary and changed files", "Fetch commit metadata", "Fetch raw files"],
-        guidance="Use public GitHub issue, pull request, commit, or raw file URLs. Set GITHUB_TOKEN for private repositories.",
+        guidance="Use public GitHub issue, pull request, commit, or raw file URLs. For private repositories, set GITHUB_TOKEN and list them in GITHUB_PRIVATE_REPOS.",
     ),
     IntegrationCapabilityOut(
         source="jira",
@@ -129,6 +130,8 @@ def _style_flags(profile: StyleProfile, text: str) -> list[StyleFlag]:
     lower_text = text.lower()
     for rule in profile.rules:
         pattern = rule.pattern
+        if not pattern:
+            continue  # matches everywhere, so it would never finish
         start = lower_text.find(pattern.lower())
         while start >= 0:
             end = start + len(pattern)
@@ -146,6 +149,28 @@ def _style_flags(profile: StyleProfile, text: str) -> list[StyleFlag]:
             )
             start = lower_text.find(pattern.lower(), end)
     return flags
+
+
+GITHUB_NAME_RE = re.compile(r"[A-Za-z0-9_.-]+")
+JIRA_KEY_RE = re.compile(r"[A-Z][A-Z0-9_]+-[0-9]+")
+
+
+def _safe_path(parts: list[str]) -> str:
+    """Builds a URL path that cannot climb out of the place it is put in."""
+    if any(part in {".", ".."} for part in parts):
+        raise HTTPException(status_code=400, detail="GitHub URL is not valid")
+    return "/".join(quote(part, safe="") for part in parts)
+
+
+def _refuse_unlisted_private_repo(owner: str, repo: str) -> None:
+    """GITHUB_TOKEN may see more repositories than the users of PromptHub should."""
+    if not settings.github_token:
+        return
+    allowed = {name.lower() for name in split_list(settings.github_private_repos)}
+    if f"{owner}/{repo}".lower() in allowed:
+        return
+    if _github_api_get(f"/repos/{owner}/{repo}").get("private", True):
+        raise HTTPException(status_code=403, detail="This private repository is not in GITHUB_PRIVATE_REPOS")
 
 
 def _github_headers() -> dict[str, str]:
@@ -169,23 +194,28 @@ def _github_api_get(path: str) -> dict:
 def _fetch_github_content(locator: str) -> tuple[str, str]:
     parsed = urlparse(locator)
     if parsed.netloc == "raw.githubusercontent.com":
-        with httpx.Client(timeout=15.0, follow_redirects=True) as client:
-            response = client.get(locator, headers={"User-Agent": "PromptHub/3.0"})
-            response.raise_for_status()
-            return locator, response.text
+        raw_path = _safe_path([unquote(part) for part in parsed.path.split("/") if part])
+        raw_url = f"https://raw.githubusercontent.com/{raw_path}"
+        return raw_url, fetch_text(raw_url)
 
     if parsed.netloc not in {"github.com", "www.github.com"}:
         raise HTTPException(status_code=400, detail="GitHub locator must be a github.com or raw.githubusercontent.com URL")
 
-    parts = [part for part in parsed.path.strip("/").split("/") if part]
+    parts = [part for part in unquote(parsed.path).strip("/").split("/") if part]
     if len(parts) < 2:
         raise HTTPException(status_code=400, detail="GitHub URL must include owner and repository")
 
     owner, repo = parts[0], parts[1]
+    _safe_path(parts)
+    if not GITHUB_NAME_RE.fullmatch(owner) or not GITHUB_NAME_RE.fullmatch(repo):
+        raise HTTPException(status_code=400, detail="GitHub URL is not valid")
+    _refuse_unlisted_private_repo(owner, repo)
     reference = f"https://github.com/{owner}/{repo}"
 
     if len(parts) >= 4 and parts[2] in {"issues", "pull"}:
         number = parts[3]
+        if not number.isascii() or not number.isdigit():
+            raise HTTPException(status_code=400, detail="GitHub URL is not valid")
         if parts[2] == "issues":
             issue = _github_api_get(f"/repos/{owner}/{repo}/issues/{number}")
             content = (
@@ -214,7 +244,7 @@ def _fetch_github_content(locator: str) -> tuple[str, str]:
         return f"{reference}/pull/{number}", content
 
     if len(parts) >= 4 and parts[2] == "commit":
-        sha = parts[3]
+        sha = _safe_path([parts[3]])
         commit = _github_api_get(f"/repos/{owner}/{repo}/commits/{sha}")
         files = commit.get("files", [])
         changed = "\n".join(
@@ -231,11 +261,8 @@ def _fetch_github_content(locator: str) -> tuple[str, str]:
     if len(parts) >= 5 and parts[2] == "blob":
         branch = parts[3]
         file_path = "/".join(parts[4:])
-        raw_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{file_path}"
-        with httpx.Client(timeout=15.0, follow_redirects=True) as client:
-            response = client.get(raw_url, headers={"User-Agent": "PromptHub/3.0"})
-            response.raise_for_status()
-            return f"{reference}/blob/{branch}/{file_path}", response.text
+        raw_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{_safe_path(parts[3:])}"
+        return f"{reference}/blob/{branch}/{file_path}", fetch_text(raw_url)
 
     repo_data = _github_api_get(f"/repos/{owner}/{repo}")
     content = (
@@ -252,10 +279,14 @@ def _fetch_text_url(locator: str) -> tuple[str, str]:
     parsed = urlparse(locator)
     if parsed.scheme not in {"http", "https"}:
         raise HTTPException(status_code=400, detail="URL locators must start with http or https")
-    with httpx.Client(timeout=20.0, follow_redirects=True) as client:
-        response = client.get(locator, headers={"User-Agent": "PromptHub/3.0"})
-        response.raise_for_status()
-        return locator, response.text
+    try:
+        return locator, fetch_text(locator)
+    except BlockedAddressError as exc:
+        raise HTTPException(status_code=400, detail=f"URL refused. {exc}") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"The URL answered with status {exc.response.status_code}") from exc
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        raise HTTPException(status_code=502, detail="The URL could not be read") from exc
 
 
 def _fetch_jira_issue(locator: str) -> tuple[str, str]:
@@ -270,6 +301,8 @@ def _fetch_jira_issue(locator: str) -> tuple[str, str]:
 
     base_url = settings.jira_base_url.rstrip("/")
     issue_key = key.upper()
+    if not JIRA_KEY_RE.fullmatch(issue_key):
+        raise HTTPException(status_code=400, detail="Jira key must look like ABC-123")
     fields = "summary,description,comment,status,labels,fixVersions,assignee,issuetype,priority"
     with httpx.Client(timeout=20.0) as client:
         response = client.get(
@@ -708,11 +741,15 @@ def fetch_source(
         try:
             reference, content = _fetch_github_content(body.locator)
         except httpx.HTTPStatusError as exc:
-            raise HTTPException(status_code=exc.response.status_code, detail=f"GitHub fetch failed: {exc.response.text[:200]}") from exc
+            status_code = 404 if exc.response.status_code == 404 else 502
+            raise HTTPException(status_code=status_code, detail=f"GitHub answered with status {exc.response.status_code}") from exc
         except httpx.HTTPError as exc:
-            raise HTTPException(status_code=502, detail=f"GitHub fetch failed: {exc}") from exc
+            raise HTTPException(status_code=502, detail="GitHub could not be reached") from exc
     elif source == "jira":
-        reference, content = _fetch_jira_issue(body.locator or "JIRA-UNKNOWN")
+        try:
+            reference, content = _fetch_jira_issue(body.locator or "JIRA-UNKNOWN")
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=502, detail="Jira could not be read") from exc
     elif source == "openapi":
         if body.locator and not body.content:
             reference, content = _fetch_text_url(body.locator)

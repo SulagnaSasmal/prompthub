@@ -3,23 +3,12 @@ import hmac
 from app.services.webhook_delivery import sign_payload
 
 
-def _register_and_login(client, username="approver", roles="approver"):
-    client.post("/api/v1/auth/register", json={
-        "username": username,
-        "email": f"{username}@test.com",
-        "password": "testpass123",
-        "roles": roles,
-    })
-    resp = client.post("/api/v1/auth/login", json={"username": username, "password": "testpass123"})
-    return resp.json()["access_token"]
-
-
 def _headers(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_approver_can_configure_deployment_webhook(client):
-    token = _register_and_login(client)
+def test_approver_can_configure_deployment_webhook(client, sign_in):
+    token = sign_in("approver", roles="approver")
     resp = client.post("/api/v1/webhooks", headers=_headers(token), json={
         "name": "Production prompt deploy",
         "url": "https://example.com/prompthub",
@@ -35,8 +24,8 @@ def test_approver_can_configure_deployment_webhook(client):
     assert "secret" not in body
 
 
-def test_consumer_cannot_configure_webhooks(client):
-    token = _register_and_login(client, username="consumer-webhook", roles="consumer")
+def test_consumer_cannot_configure_webhooks(client, sign_in):
+    token = sign_in(username="consumer-webhook", roles="consumer")
     resp = client.post("/api/v1/webhooks", headers=_headers(token), json={
         "name": "Forbidden",
         "url": "https://example.com/prompthub",

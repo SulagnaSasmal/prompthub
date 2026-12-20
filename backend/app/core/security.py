@@ -3,6 +3,8 @@ import bcrypt as _bcrypt
 if not hasattr(_bcrypt, "__about__"):
     _bcrypt.__about__ = type("__about__", (), {"__version__": _bcrypt.__version__})()
 
+import hashlib
+import hmac
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -19,6 +21,11 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
+
+
+def password_stamp(hashed_password: str) -> str:
+    """Ties a session to the current password, so that a password change ends older sessions."""
+    return hmac.new(settings.secret_key.encode(), hashed_password.encode(), hashlib.sha256).hexdigest()[:24]
 
 
 def create_access_token(data: dict) -> str:

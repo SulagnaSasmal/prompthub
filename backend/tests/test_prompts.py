@@ -1,26 +1,17 @@
 """Integration tests for prompt creation and metadata validation."""
 
 
-def _register_and_login(client, username="testuser", roles="author,reviewer,approver"):
-    client.post("/api/v1/auth/register", json={
-        "username": username, "email": f"{username}@test.com",
-        "password": "testpass123", "roles": roles,
-    })
-    resp = client.post("/api/v1/auth/login", json={"username": username, "password": "testpass123"})
-    return resp.json()["access_token"]
-
-
 def _headers(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_register_and_login(client):
-    token = _register_and_login(client)
+def test_register_and_login(client, sign_in):
+    token = sign_in("testuser", roles="author,reviewer,approver")
     assert token
 
 
-def test_create_prompt(client):
-    token = _register_and_login(client)
+def test_create_prompt(client, sign_in):
+    token = sign_in("testuser", roles="author,reviewer,approver")
 
     resp = client.post("/api/v1/prompts", headers=_headers(token), json={
         "name": "Release Note Generator",
@@ -36,8 +27,8 @@ def test_create_prompt(client):
     assert resp.status_code in (201, 400, 422)
 
 
-def test_duplicate_prompt_name_rejected(client):
-    token = _register_and_login(client)
+def test_duplicate_prompt_name_rejected(client, sign_in):
+    token = sign_in("testuser", roles="author,reviewer,approver")
     payload = {
         "name": "My Unique Prompt",
         "description": "A prompt",
@@ -52,8 +43,8 @@ def test_duplicate_prompt_name_rejected(client):
     assert resp2.status_code == 400
 
 
-def test_consumer_cannot_create_prompt(client):
-    token = _register_and_login(client, username="consumer1", roles="consumer")
+def test_consumer_cannot_create_prompt(client, sign_in):
+    token = sign_in(username="consumer1", roles="consumer")
     resp = client.post("/api/v1/prompts", headers=_headers(token), json={
         "name": "Consumer Prompt",
         "description": "Should be rejected",

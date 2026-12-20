@@ -38,7 +38,7 @@ Style Profiles are governed assets: owned, versioned, approved, and auditable.
 ## Register and sign in {#register}
 
 1. Navigate to `/login`.
-2. If you do not have an account, ask your PromptHub administrator to create one. New accounts default to the Consumer role.
+2. If you do not have an account, choose **Create an account**. New accounts have the Consumer role. An administrator can give you other roles on the **Admin** page.
 3. Enter your username and password and click **Sign in**.
 
 Your role determines what you can do:
@@ -54,9 +54,9 @@ Your role determines what you can do:
 
 ## Resetting a Password
 
-On the sign-in page, choose **Forgot password?** and enter the email address for the account. PromptHub creates a short-lived reset token, then asks for the token and a new password.
+On the sign-in page, choose **Forgot password?** and enter the email address for the account. PromptHub then asks for a reset token and a new password.
 
-In this build, the reset token is displayed in the UI because no email delivery service is configured. In a production mail setup, the same token should be sent by email instead of shown on screen.
+PromptHub does not send email. Ask your administrator for the token: they create it with **Reset password** on the **Admin** page. It works once, for 30 minutes.
 
 ---
 

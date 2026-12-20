@@ -1,3 +1,4 @@
+import logging
 import re
 import time
 from typing import Any
@@ -7,7 +8,10 @@ import httpx
 from app.models.version import Version
 from app.models.workflow_v2 import StyleProfile
 from app.models.workflow_v3 import ModelProvider
+from app.services.safe_http import safe_client
 from app.services.secret_store import decrypt_secret
+
+logger = logging.getLogger(__name__)
 
 TOKEN_RE = re.compile(r"{{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*}}")
 PII_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b|\b(?:\d[ -]*?){13,16}\b")
@@ -89,11 +93,16 @@ def run_configured_provider(
             )
         else:
             output, _ = run_private_gateway(version, payload, style_profile)
-    except httpx.HTTPError as exc:
-        output = f"Provider call failed: {exc}. Falling back to local governed draft.\n\n{run_private_gateway(version, payload, style_profile)[0]}"
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, AttributeError, IndexError, KeyError, TypeError):
+        logger.warning("Model provider %s failed", provider.provider_id, exc_info=True)
+        output = f"Provider call failed. Falling back to local governed draft.\n\n{run_private_gateway(version, payload, style_profile)[0]}"
 
     latency_ms = int((time.perf_counter() - started) * 1000) + 80
     return output, latency_ms
+
+
+def _timeout(config: dict[str, Any], default: int) -> float:
+    return min(max(float(config.get("timeout", default)), 1), 120)
 
 
 def _call_internal_http(config: dict[str, Any], credentials: str | None, prompt: str, model: str) -> str:
@@ -103,7 +112,7 @@ def _call_internal_http(config: dict[str, Any], credentials: str | None, prompt:
     headers = {"Content-Type": "application/json"}
     if credentials:
         headers["Authorization"] = f"Bearer {credentials}"
-    with httpx.Client(timeout=float(config.get("timeout", 30))) as client:
+    with safe_client(_timeout(config, 30), allow_internal=True) as client:
         response = client.post(endpoint, headers=headers, json={"model": model, "prompt": prompt})
         response.raise_for_status()
         data = response.json()
@@ -114,7 +123,7 @@ def _call_openai(config: dict[str, Any], api_key: str | None, prompt: str, model
     if not api_key:
         raise httpx.HTTPError("OpenAI provider requires encrypted credentials")
     endpoint = config.get("endpoint", "https://api.openai.com/v1/responses")
-    with httpx.Client(timeout=float(config.get("timeout", 60))) as client:
+    with safe_client(_timeout(config, 60), allow_internal=True) as client:
         response = client.post(
             endpoint,
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
@@ -139,7 +148,7 @@ def _call_anthropic(config: dict[str, Any], api_key: str | None, prompt: str, mo
     if not api_key:
         raise httpx.HTTPError("Anthropic provider requires encrypted credentials")
     endpoint = config.get("endpoint", "https://api.anthropic.com/v1/messages")
-    with httpx.Client(timeout=float(config.get("timeout", 60))) as client:
+    with safe_client(_timeout(config, 60), allow_internal=True) as client:
         response = client.post(
             endpoint,
             headers={
@@ -162,7 +171,7 @@ def _call_azure_openai(config: dict[str, Any], api_key: str | None, prompt: str,
     endpoint = config.get("endpoint")
     if not endpoint or not api_key:
         raise httpx.HTTPError("Azure OpenAI provider requires endpoint and encrypted credentials")
-    with httpx.Client(timeout=float(config.get("timeout", 60))) as client:
+    with safe_client(_timeout(config, 60), allow_internal=True) as client:
         response = client.post(
             endpoint,
             headers={"api-key": api_key, "Content-Type": "application/json"},

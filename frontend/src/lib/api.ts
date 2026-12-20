@@ -248,6 +248,13 @@ export const api = {
     createComment: (data: object) =>
       request<import("./types").Comment>("/comments", { method: "POST", body: JSON.stringify(data) }),
   },
+  users: {
+    list: () => request<import("./types").User[]>("/users"),
+    updateRoles: (id: string, roles: string[]) =>
+      request<import("./types").User>(`/users/${id}/roles`, { method: "PATCH", body: JSON.stringify({ roles }) }),
+    startPasswordReset: (id: string) =>
+      request<{ message: string; reset_token: string }>(`/users/${id}/password-reset`, { method: "POST" }),
+  },
   webhooks: {
     list: () => request<import("./types").WebhookEndpoint[]>("/webhooks"),
     create: (data: object) =>

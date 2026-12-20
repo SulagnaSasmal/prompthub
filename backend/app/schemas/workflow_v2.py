@@ -90,7 +90,7 @@ class PromoteRequest(BaseModel):
 
 class StyleRuleIn(BaseModel):
     rule_type: str
-    pattern: str
+    pattern: str = Field(min_length=1, max_length=500)
     message: str
     severity: str = "warning"
 

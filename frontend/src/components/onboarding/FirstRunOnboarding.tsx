@@ -42,7 +42,7 @@ export function FirstRunOnboarding() {
           <p className="mt-2 text-sm text-slate-600">
             {user
               ? `You are signed in as ${user.username}. Start with the library, run a workflow, then inspect the review and quality signals.`
-              : "Sign in with the demo account, then start with the library, run a workflow, and inspect the review and quality signals."}
+              : "Sign in, then start with the library, run a workflow, and inspect the review and quality signals."}
           </p>
         </div>
 
@@ -51,11 +51,6 @@ export function FirstRunOnboarding() {
           <Step icon={<Play className="h-5 w-5" />} title="2. Run" text="Open a production workflow, paste source material, and generate output." />
           <Step icon={<ClipboardCheck className="h-5 w-5" />} title="3. Review" text="Use Review Queue to see tests, examples, approvals, and gaps." />
           <Step icon={<BookOpen className="h-5 w-5" />} title="4. Learn" text="Use the help icon on each page or the full manual for exact steps." />
-        </div>
-
-        <div className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
-          <p className="font-semibold text-slate-900">Demo account</p>
-          <p className="mt-1">Username <span className="font-mono">admin</span> with password <span className="font-mono">Prompthub2026!</span>.</p>
         </div>
 
         <div className="mt-5 flex flex-wrap gap-3">

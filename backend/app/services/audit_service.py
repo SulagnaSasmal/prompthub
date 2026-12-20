@@ -12,6 +12,12 @@ from app.models.workflow_v3 import AuditEvent
 from app.services.redaction import redact_sensitive
 
 
+def csv_safe(value: object) -> str:
+    """Stops a spreadsheet from running a cell as a formula."""
+    text = str(value)
+    return f"'{text}" if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
 def record_audit_event(
     db: Session,
     *,
@@ -47,12 +53,12 @@ def export_audit_csv(db: Session) -> str:
         actor = db.query(User).filter(User.user_id == log.actor_id).first()
         writer.writerow([
             str(log.log_id),
-            prompt.name if prompt else "",
+            csv_safe(prompt.name) if prompt else "",
             version.version_number if version else "",
             log.from_status or "",
             log.to_status,
-            actor.username if actor else str(log.actor_id),
-            log.comment or "",
+            csv_safe(actor.username) if actor else str(log.actor_id),
+            csv_safe(log.comment or ""),
             log.logged_at.isoformat() if log.logged_at else "",
         ])
     return output.getvalue()

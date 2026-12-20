@@ -1,13 +1,13 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl
 
 
 class WebhookEndpointCreate(BaseModel):
     name: str
     url: HttpUrl
-    secret: str
+    secret: str = Field(min_length=8, max_length=255)
     event_type: str = "prompt.production_deployed"
     is_active: bool = True
 
@@ -15,7 +15,7 @@ class WebhookEndpointCreate(BaseModel):
 class WebhookEndpointUpdate(BaseModel):
     name: str | None = None
     url: HttpUrl | None = None
-    secret: str | None = None
+    secret: str | None = Field(default=None, min_length=8, max_length=255)
     event_type: str | None = None
     is_active: bool | None = None
 

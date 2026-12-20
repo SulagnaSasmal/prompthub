@@ -7,6 +7,9 @@ on:
       - "**/*.md"
       - "openapi/**"
 
+permissions:
+  contents: read
+
 jobs:
   prompthub:
     runs-on: ubuntu-latest
@@ -15,9 +18,11 @@ jobs:
       - name: Collect changed Markdown files
         id: files
         shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch origin "${{ github.base_ref }}" --depth=1
-          git diff --name-only "origin/${{ github.base_ref }}"...HEAD -- '*.md' > /tmp/prompthub-files.txt
+          git fetch origin "$BASE_REF" --depth=1
+          git diff --name-only "origin/$BASE_REF"...HEAD -- '*.md' > /tmp/prompthub-files.txt
           {
             echo "files<<EOF"
             cat /tmp/prompthub-files.txt

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models.version import Version
 from app.models.webhook import WebhookDelivery, WebhookEndpoint
+from app.services.safe_http import BlockedAddressError, safe_client
 
 EVENT_PROMPT_PRODUCTION_DEPLOYED = "prompt.production_deployed"
 
@@ -105,7 +106,7 @@ def attempt_delivery(db: Session, delivery: WebhookDelivery) -> WebhookDelivery:
     }
     delivery.attempt_count += 1
     try:
-        with httpx.Client(timeout=5.0) as client:
+        with safe_client(5.0, allow_internal=True) as client:
             response = client.post(endpoint.url, content=delivery.payload_json, headers=headers)
         delivery.last_status_code = response.status_code
         if 200 <= response.status_code < 300:
@@ -114,9 +115,11 @@ def attempt_delivery(db: Session, delivery: WebhookDelivery) -> WebhookDelivery:
             delivery.next_retry_at = None
             delivery.delivered_at = datetime.now(UTC)
         else:
-            _mark_retry(delivery, f"HTTP {response.status_code}: {response.text[:500]}")
-    except httpx.HTTPError as exc:
+            _mark_retry(delivery, f"HTTP {response.status_code}")
+    except BlockedAddressError as exc:
         _mark_retry(delivery, str(exc))
+    except httpx.HTTPError as exc:
+        _mark_retry(delivery, f"Could not connect ({type(exc).__name__})")
     db.commit()
     db.refresh(delivery)
     return delivery

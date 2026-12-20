@@ -40,15 +40,12 @@ export default function HomePage() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/login" className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-700">
-                Try the demo
+                Sign in
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link href="/library" className="rounded-lg border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-100 hover:bg-slate-900">
                 Open library
               </Link>
-            </div>
-            <div className="mt-6 rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300">
-              Demo account: <span className="font-mono text-white">admin</span> / <span className="font-mono text-white">Prompthub2026!</span>
             </div>
             <div className="mt-8 lg:hidden">
               <ProductPreview />

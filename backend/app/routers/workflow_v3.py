@@ -1,4 +1,5 @@
 import difflib
+import re
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -413,7 +414,7 @@ def _publish_github_pr_comment(locator: str, content: str) -> str:
         return f"{locator} (draft only: GITHUB_TOKEN not configured)"
     parsed = urlparse(locator)
     parts = [part for part in parsed.path.strip("/").split("/") if part]
-    if parsed.netloc not in {"github.com", "www.github.com"} or len(parts) < 4 or parts[2] != "pull":
+    if parsed.netloc not in {"github.com", "www.github.com"} or len(parts) < 4 or parts[2] != "pull" or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+", "/".join(parts[:4])) or ".." in parts:
         raise HTTPException(status_code=400, detail="target_reference must be a GitHub pull request URL")
     owner, repo, number = parts[0], parts[1], parts[3]
     with httpx.Client(timeout=20.0) as client:

@@ -2,8 +2,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import models as _models
-from app.core.config import settings
+from app.core.config import settings, split_list
 from app.core.database import Base, engine
+from app.core.request_size import RequestSizeLimit
 from app.routers import (
     audit,
     auth,
@@ -12,6 +13,7 @@ from app.routers import (
     governance,
     prompts,
     tests,
+    users,
     versions,
     webhooks,
     workflow_v2,
@@ -63,17 +65,17 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
-_origins = ["*"] if settings.cors_origins.strip() == "*" else [o.strip() for o in settings.cors_origins.split(",")]
+app.add_middleware(RequestSizeLimit, max_bytes=settings.max_request_bytes)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_origins,
-    allow_credentials=_origins != ["*"],
+    allow_origins=split_list(settings.cors_origins),
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-for router in [auth.router, prompts.router, versions.router, evaluations.router,
+for router in [auth.router, users.router, prompts.router, versions.router, evaluations.router,
                tests.router, governance.router, dashboard.router, audit.router, workflow_v2.router, workflow_v3.router, webhooks.router]:
     app.include_router(router)
 

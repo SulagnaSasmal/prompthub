@@ -27,6 +27,8 @@ Organizations running LLMs accumulate prompts with no version control, no owners
 ```bash
 git clone https://github.com/SulagnaSasmal/prompthub.git
 cd prompthub
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # put this value in .env as SECRET_KEY
 docker-compose up --build
 ```
 
@@ -36,13 +38,21 @@ Then seed the catalog with 25 enterprise prompts:
 docker-compose exec api python -m seed.catalog
 ```
 
+The command creates the demo accounts and shows their password once. To choose the password yourself, set `SEED_PASSWORD`.
+
+To create your own administrator, or to reset an administrator's password:
+
+```bash
+docker-compose exec api python -m seed.admin yourname you@example.com
+```
+
 | Service | URL |
 |---------|-----|
 | Frontend | http://localhost:3000 |
 | API (Swagger) | http://localhost:8000/api/docs |
 | Docs portal | http://localhost:8080 |
 
-**Default credentials** (seeded users, password: `Prompthub2026!`):
+**Demo accounts** (created by the seed command):
 
 | Username | Role |
 |----------|------|

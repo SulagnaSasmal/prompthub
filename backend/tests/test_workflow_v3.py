@@ -1,14 +1,3 @@
-def _register_and_login(client, username="v3user", roles="admin,author,reviewer,approver"):
-    client.post("/api/v1/auth/register", json={
-        "username": username,
-        "email": f"{username}@test.com",
-        "password": "testpass123",
-        "roles": roles,
-    })
-    resp = client.post("/api/v1/auth/login", json={"username": username, "password": "testpass123"})
-    return resp.json()["access_token"]
-
-
 def _headers(token):
     return {"Authorization": f"Bearer {token}"}
 
@@ -34,8 +23,8 @@ def _create_workflow_version(client, token):
     return prompt_id, version_resp.json()["version_id"]
 
 
-def test_v3_integrations_review_queue_and_markdown_export(client):
-    token = _register_and_login(client)
+def test_v3_integrations_review_queue_and_markdown_export(client, sign_in):
+    token = sign_in("v3user", roles="admin,author,reviewer,approver")
     prompt_id, version_id = _create_workflow_version(client, token)
 
     integrations = client.get("/api/v1/integrations", headers=_headers(token))
@@ -164,9 +153,9 @@ def test_v3_integrations_review_queue_and_markdown_export(client):
     assert {"run.executed", "output.exported", "workflow_pack.imported"}.issubset(event_types)
 
 
-def test_admin_configuration_requires_admin_and_masks_secrets(client):
-    reviewer_token = _register_and_login(client, username="reviewer-no-admin", roles="reviewer")
-    admin_token = _register_and_login(client, username="admin-user", roles="admin")
+def test_admin_configuration_requires_admin_and_masks_secrets(client, sign_in):
+    reviewer_token = sign_in(username="reviewer-no-admin", roles="reviewer")
+    admin_token = sign_in(username="admin-user", roles="admin")
 
     denied = client.post("/api/v1/model-providers", headers=_headers(reviewer_token), json={
         "name": "Denied provider",

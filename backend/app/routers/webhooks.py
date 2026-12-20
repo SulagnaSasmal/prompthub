@@ -15,9 +15,17 @@ from app.schemas.webhook import (
     WebhookEndpointUpdate,
 )
 from app.services.audit_service import record_audit_event
+from app.services.safe_http import BlockedAddressError, check_url
 from app.services.webhook_delivery import attempt_delivery, retry_pending_deliveries
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
+
+
+def _require_allowed_url(url: str) -> None:
+    try:
+        check_url(url, allow_internal=True)
+    except BlockedAddressError as exc:
+        raise HTTPException(status_code=400, detail=f"Webhook URL refused. {exc}") from exc
 
 
 @router.get("", response_model=list[WebhookEndpointOut])
@@ -31,6 +39,7 @@ def create_webhook(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_capability(Capability.DEPLOYMENT_MANAGE)),
 ):
+    _require_allowed_url(str(body.url))
     endpoint = WebhookEndpoint(
         name=body.name,
         url=str(body.url),
@@ -64,6 +73,8 @@ def update_webhook(
     endpoint = db.query(WebhookEndpoint).filter(WebhookEndpoint.webhook_id == webhook_id).first()
     if not endpoint:
         raise HTTPException(status_code=404, detail="Webhook endpoint not found")
+    if body.url:
+        _require_allowed_url(str(body.url))
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(endpoint, field, str(value) if field == "url" else value)
     record_audit_event(
@@ -72,7 +83,7 @@ def update_webhook(
         target_type="webhook_endpoint",
         target_id=endpoint.webhook_id,
         actor_id=_.user_id,
-        payload=body.model_dump(exclude_none=True),
+        payload=body.model_dump(mode="json", exclude_none=True),
     )
     db.commit()
     db.refresh(endpoint)

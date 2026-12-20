@@ -13,7 +13,7 @@ All endpoints are under `/api/v1`. Authentication is required for all endpoints.
 ## Authentication
 
 ### POST /api/v1/auth/register
-Create a new user account.
+Create a new user account. Every new account is a consumer. Passwords need at least 8 characters.
 
 **Body:**
 ```json
@@ -21,8 +21,7 @@ Create a new user account.
   "username": "string",
   "email": "user@example.com",
   "password": "string",
-  "full_name": "string",
-  "roles": "consumer"
+  "full_name": "string"
 }
 ```
 
@@ -40,7 +39,7 @@ Obtain a JWT token.
 ```
 
 ### POST /api/v1/auth/forgot-password
-Create a short-lived password reset token for an email address.
+Create a short-lived password reset token for an email address. The response does not contain the token unless `EXPOSE_RESET_TOKEN` is on, which is for local demos only.
 
 **Body:**
 ```json
@@ -54,6 +53,28 @@ Reset a password with a valid reset token.
 ```json
 { "token": "string", "new_password": "new secure password" }
 ```
+
+A reset ends every older session and reset token for that person.
+
+---
+
+## Users
+
+These endpoints need the admin role.
+
+### GET /api/v1/users
+List the accounts and their roles.
+
+### PATCH /api/v1/users/{user_id}/roles
+Set the roles of an account. The last administrator cannot be removed.
+
+**Body:**
+```json
+{ "roles": ["author", "reviewer"] }
+```
+
+### POST /api/v1/users/{user_id}/password-reset
+Create a reset token to give to the user privately.
 
 ---
 

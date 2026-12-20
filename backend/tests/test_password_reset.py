@@ -1,9 +1,18 @@
+import pytest
+
+from app.core.config import settings
+
+
+@pytest.fixture(autouse=True)
+def show_reset_token(monkeypatch):
+    monkeypatch.setattr(settings, "expose_reset_token", True)
+
+
 def test_password_reset_flow(client):
     client.post("/api/v1/auth/register", json={
         "username": "reset-user",
         "email": "reset-user@test.com",
         "password": "oldpass123",
-        "roles": "consumer",
     })
 
     forgot = client.post("/api/v1/auth/forgot-password", json={"email": "reset-user@test.com"})
@@ -29,7 +38,6 @@ def test_password_reset_is_single_use(client):
         "username": "single-use",
         "email": "single-use@test.com",
         "password": "oldpass123",
-        "roles": "consumer",
     })
     token = client.post("/api/v1/auth/forgot-password", json={"email": "single-use@test.com"}).json()["reset_token"]
     first = client.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "newpass123"})

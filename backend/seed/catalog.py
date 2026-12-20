@@ -6,6 +6,7 @@ Run:  python -m seed.catalog
 Requires DATABASE_URL env var pointing to a running PostgreSQL instance.
 """
 import os
+import secrets
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -817,6 +818,9 @@ def seed():
     try:
         # Create users
         users = {}
+        # One password for the demo accounts: yours, or a new random one that is shown once.
+        demo_password = os.getenv("SEED_PASSWORD") or secrets.token_urlsafe(12)
+        created = []
         for role_set, name, email in [
             ("admin,author,reviewer,approver", "admin", "admin@prompthub.internal"),
             ("author", "author1", "author1@prompthub.internal"),
@@ -831,14 +835,19 @@ def seed():
             u = User(
                 username=name,
                 email=email,
-                hashed_password=hash_password("Prompthub2026!"),
+                hashed_password=hash_password(demo_password),
                 full_name=name.title(),
                 roles=role_set,
             )
             db.add(u)
             db.flush()
             users[name] = u
+            created.append(name)
         db.commit()
+        if created:
+            print(f"  Demo accounts created: {', '.join(created)}")
+            if not os.getenv("SEED_PASSWORD"):
+                print(f"  Password for all of them (write it down, it is not shown again): {demo_password}")
 
         author = users["author1"]
         reviewer = users["reviewer1"]

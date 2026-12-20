@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type { WebhookDelivery, WebhookEndpoint } from "@/lib/types";
 import { AccessNotice } from "@/components/auth/AccessNotice";
 import { PageHelp } from "@/components/help/PageHelp";
+import { UserRoles } from "@/components/admin/UserRoles";
 import { RotateCw, Save, ToggleLeft, ToggleRight } from "lucide-react";
 
 export default function AdminPage() {
@@ -115,6 +116,8 @@ export default function AdminPage() {
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {message && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>}
 
+      <UserRoles />
+
       <section className="grid gap-6 lg:grid-cols-[380px_1fr]">
         <form onSubmit={createWebhook} className="rounded-lg border border-slate-200 bg-white p-5">
           <h3 className="font-semibold text-slate-900">Deployment webhook</h3>
@@ -126,7 +129,7 @@ export default function AdminPage() {
               <input value={form.url} onChange={(event) => setForm({ ...form, url: event.target.value })} required type="url" placeholder="https://example.com/prompthub-webhook" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
             </Field>
             <Field label="HMAC secret">
-              <input value={form.secret} onChange={(event) => setForm({ ...form, secret: event.target.value })} required type="password" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <input value={form.secret} onChange={(event) => setForm({ ...form, secret: event.target.value })} required minLength={8} type="password" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
             </Field>
             <label className="flex items-center gap-2 text-sm text-slate-700">
               <input type="checkbox" checked={form.is_active} onChange={(event) => setForm({ ...form, is_active: event.target.checked })} />

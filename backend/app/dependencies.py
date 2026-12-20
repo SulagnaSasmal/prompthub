@@ -1,3 +1,4 @@
+import hmac
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
@@ -11,7 +12,7 @@ from app.core.permissions import (
     has_capability,
     parse_roles,
 )
-from app.core.security import decode_token
+from app.core.security import decode_token, password_stamp
 from app.models.user import User
 from app.services.audit_service import record_audit_event
 
@@ -28,8 +29,8 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     except ValueError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
     user = db.query(User).filter(User.user_id == user_uuid, User.is_active.is_(True)).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not user or not hmac.compare_digest(str(payload.get("pwd", "")), password_stamp(user.hashed_password)):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session has ended. Sign in again.")
     return user
 
 
