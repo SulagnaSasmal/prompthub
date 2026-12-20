@@ -414,9 +414,12 @@ def _publish_github_pr_comment(locator: str, content: str) -> str:
         return f"{locator} (draft only: GITHUB_TOKEN not configured)"
     parsed = urlparse(locator)
     parts = [part for part in parsed.path.strip("/").split("/") if part]
-    if parsed.netloc not in {"github.com", "www.github.com"} or len(parts) < 4 or parts[2] != "pull" or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+", "/".join(parts[:4])) or ".." in parts:
+    if parsed.netloc not in {"github.com", "www.github.com"} or len(parts) < 4 or parts[2] != "pull":
         raise HTTPException(status_code=400, detail="target_reference must be a GitHub pull request URL")
     owner, repo, number = parts[0], parts[1], parts[3]
+    names_ok = all(re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", name) and name not in {".", ".."} for name in (owner, repo))
+    if not names_ok or not re.fullmatch(r"[0-9]{1,12}", number):
+        raise HTTPException(status_code=400, detail="target_reference must be a GitHub pull request URL")
     with httpx.Client(timeout=20.0) as client:
         response = client.post(
             f"https://api.github.com/repos/{owner}/{repo}/issues/{number}/comments",

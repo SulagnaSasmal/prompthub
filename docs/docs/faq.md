@@ -90,6 +90,6 @@ docker-compose exec api python -m seed.catalog
 As an Approver: `GET /api/v1/audit/export`. The response is a CSV file.
 
 **What are the demo accounts after seeding?**
-The seed command shows their password once. Set `SEED_PASSWORD` to choose it yourself.
+The seed command asks you to choose their password. Set `SEED_PASSWORD` to skip the question.
 Earlier versions used one published password. It no longer works: run `python -m seed.admin <username> <email>` to set a new one.
 Usernames: `admin`, `author1`, `reviewer1`, `approver1`, `consumer1`

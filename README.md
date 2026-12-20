@@ -38,7 +38,7 @@ Then seed the catalog with 25 enterprise prompts:
 docker-compose exec api python -m seed.catalog
 ```
 
-The command creates the demo accounts and shows their password once. To choose the password yourself, set `SEED_PASSWORD`.
+The command asks you to choose a password for the demo accounts. To skip the question, set `SEED_PASSWORD`.
 
 To create your own administrator, or to reset an administrator's password:
 

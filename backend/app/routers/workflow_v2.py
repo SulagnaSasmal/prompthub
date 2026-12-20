@@ -151,8 +151,8 @@ def _style_flags(profile: StyleProfile, text: str) -> list[StyleFlag]:
     return flags
 
 
-GITHUB_NAME_RE = re.compile(r"[A-Za-z0-9_.-]+")
-JIRA_KEY_RE = re.compile(r"[A-Z][A-Z0-9_]+-[0-9]+")
+GITHUB_NAME_RE = re.compile(r"[A-Za-z0-9_.-]{1,100}")
+JIRA_KEY_RE = re.compile(r"[A-Z][A-Z0-9_]{1,30}-[0-9]{1,12}")
 
 
 def _safe_path(parts: list[str]) -> str:

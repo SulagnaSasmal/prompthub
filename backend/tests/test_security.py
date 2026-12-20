@@ -94,7 +94,7 @@ def test_reset_token_is_not_handed_out_by_default():
 def test_reset_ends_existing_sessions_and_other_tokens(client, sign_in, monkeypatch):
     monkeypatch.setattr(settings, "expose_reset_token", True)
     old = sign_in("visitor", roles="consumer")
-    ask = lambda: client.post("/api/v1/auth/forgot-password", json={"email": "visitor@test.com"}).json()["reset_token"]  # noqa: E731
+    ask = lambda: client.post("/api/v1/auth/forgot-password", json={"email": "visitor@test.com"}).json()["reset_token"]
     first, second = ask(), ask()
     assert client.post("/api/v1/auth/reset-password", json={"token": first, "new_password": "newpass12345"}).status_code == 200
     assert client.get("/api/v1/prompts", headers=_headers(old)).status_code == 401
@@ -154,7 +154,7 @@ def test_app_refuses_to_start_with_unsafe_settings(env):
     full = {**os.environ, "SECRET_KEY": "k" * 10 + os.urandom(24).hex(), **env}
     result = subprocess.run(
         [sys.executable, "-c", "import app.core.config"],
-        cwd=Path(__file__).parents[1], env=full, capture_output=True, text=True,
+        check=False, cwd=Path(__file__).parents[1], env=full, capture_output=True, text=True,
     )
     assert result.returncode != 0
 

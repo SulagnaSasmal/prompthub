@@ -5,13 +5,15 @@ versions (following the spec's progression pattern), evaluations, test suites, a
 Run:  python -m seed.catalog
 Requires DATABASE_URL env var pointing to a running PostgreSQL instance.
 """
+import getpass
 import os
-import secrets
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from datetime import UTC, datetime
+
+from pydantic import TypeAdapter, ValidationError
 
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
@@ -23,6 +25,7 @@ from app.models.user import User
 from app.models.version import Version
 from app.models.workflow_log import WorkflowLog
 from app.models.workflow_v2 import Example, Variable
+from app.schemas.user import NewPassword
 
 Base.metadata.create_all(bind=engine)
 
@@ -813,13 +816,21 @@ def _ensure_runnable_seed(db, prompt: Prompt, version: Version):
         )
 
 
+def _demo_password() -> str:
+    password = os.getenv("SEED_PASSWORD") or getpass.getpass("Choose a password for the demo accounts: ")
+    try:
+        return TypeAdapter(NewPassword).validate_python(password)
+    except ValidationError as exc:
+        sys.exit(f"Password refused: {exc.errors()[0]['msg']}")
+
+
 def seed():
     db = SessionLocal()
     try:
         # Create users
         users = {}
-        # One password for the demo accounts: yours, or a new random one that is shown once.
-        demo_password = os.getenv("SEED_PASSWORD") or secrets.token_urlsafe(12)
+        # One password for all the demo accounts. You choose it, so none is published.
+        demo_password = _demo_password()
         created = []
         for role_set, name, email in [
             ("admin,author,reviewer,approver", "admin", "admin@prompthub.internal"),
@@ -846,8 +857,6 @@ def seed():
         db.commit()
         if created:
             print(f"  Demo accounts created: {', '.join(created)}")
-            if not os.getenv("SEED_PASSWORD"):
-                print(f"  Password for all of them (write it down, it is not shown again): {demo_password}")
 
         author = users["author1"]
         reviewer = users["reviewer1"]
