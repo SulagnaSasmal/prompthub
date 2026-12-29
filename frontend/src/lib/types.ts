@@ -62,8 +62,9 @@ export interface Run {
   model: string;
   latency_ms: number;
   style_profile_applied?: string;
-  governance_result: "Pass" | "Blocked";
+  governance_result: "Pass" | "Blocked" | "Failed";
   blocked_reason?: string;
+  is_sample: boolean;
   created_at: string;
 }
 

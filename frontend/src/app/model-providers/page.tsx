@@ -106,7 +106,7 @@ export default function ModelProvidersPage() {
                 <option value="openai">OpenAI API</option>
                 <option value="azure_openai">Azure OpenAI</option>
                 <option value="anthropic">Anthropic</option>
-                <option value="aws_bedrock">AWS Bedrock</option>
+                <option value="aws_bedrock">AWS Bedrock (can’t run prompts yet)</option>
                 <option value="internal_http">Internal HTTP endpoint</option>
               </select>
             </Field>

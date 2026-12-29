@@ -54,6 +54,7 @@ class RunOut(BaseModel):
     style_profile_applied: UUID | None
     governance_result: str
     blocked_reason: str | None
+    is_sample: bool
     created_at: datetime
 
     model_config = {"from_attributes": True}

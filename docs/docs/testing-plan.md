@@ -60,10 +60,11 @@ Required pass criteria:
 | Filters | Filter by category, task type, status, risk | Results match selected filters |
 | Required input block | Open runnable workflow, clear required variable, click Run | API blocks with required-variable message |
 | Successful run | Fill source input and run | Output is generated through backend gateway and run is persisted |
+| Run with no model | Run with no active provider | Output is marked as sample output and cannot become an example or a test case |
 | PII block | Use source containing SSN-like text | Run is blocked and audit event is recorded |
 | Rating | Select rating tags and save | Field-quality signal updates |
 | Promote example | Save run as example | Example appears in workflow examples |
-| Promote test | Save run as test | Test case appears for reviewer/approver |
+| Promote test | Save run from a connected model as test | Test case appears for reviewer/approver |
 | Exports | Export Markdown, JSON, CSV | Files download with matching extension and run metadata |
 
 ## 6. Source Integration Tests
@@ -114,7 +115,7 @@ Required pass criteria:
 | Area | Steps | Expected result |
 |------|-------|-----------------|
 | Model provider | Save OpenAI/Azure/Anthropic/internal provider | Credentials are encrypted and masked in UI |
-| Gateway routing | Run workflow with matching active provider | Gateway selects configured provider or falls back safely |
+| Gateway routing | Run workflow with matching active provider | Gateway uses the configured provider. If the provider fails, the run is recorded as Failed with no output |
 | Workflow pack | Import pack with source URL/license | Pack is Draft with provenance and license metadata |
 | Audit events | Run/export/publish/configure settings | `/audit-events` shows each action |
 | Retention policy | Save retention policy | Policy appears in Security page and audit events |

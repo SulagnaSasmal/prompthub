@@ -58,7 +58,7 @@ from app.schemas.workflow_v2 import (
 from app.services.audit_service import record_audit_event
 from app.services.model_gateway import (
     governance_block_reason,
-    run_configured_provider,
+    run_model,
 )
 from app.services.safe_http import BlockedAddressError, fetch_text
 from app.services.workflow import (
@@ -113,6 +113,16 @@ def _get_version(db: Session, version_id: UUID) -> Version:
     if not version:
         raise HTTPException(status_code=404, detail="Version not found")
     return version
+
+
+def _get_real_output(db: Session, run_id: UUID) -> Run:
+    """A run that can count as evidence for approval."""
+    run = db.query(Run).filter(Run.run_id == run_id).first()
+    if not run or not run.output_text:
+        raise HTTPException(status_code=404, detail="Runnable output not found")
+    if run.is_sample:
+        raise HTTPException(status_code=400, detail="Sample output can't be used as an example or a test case, because no AI model produced it")
+    return run
 
 
 def _style_flags(profile: StyleProfile, text: str) -> list[StyleFlag]:
@@ -502,6 +512,7 @@ def run_version(
     style_profile = version.prompt.style_profile if body.apply_style_profile else None
     output_text = None
     latency_ms = 0
+    model = version.prompt.target_model
     result = "Blocked" if block_reason else "Pass"
     if not block_reason:
         provider = (
@@ -515,9 +526,10 @@ def run_version(
         )
         if not provider:
             provider = db.query(ModelProvider).filter(ModelProvider.status == "Active").order_by(ModelProvider.created_at.desc()).first()
-        output_text, latency_ms = run_configured_provider(version, body.input_payload, style_profile, provider)
-        block_reason = governance_block_reason(output_text)
+        model, output_text, block_reason, latency_ms = run_model(version, body.input_payload, style_profile, provider)
         if block_reason:
+            result = "Failed"
+        elif block_reason := governance_block_reason(output_text):
             output_text = None
             result = "Blocked"
 
@@ -526,7 +538,7 @@ def run_version(
         run_by=current_user.user_id,
         input_payload=body.input_payload,
         output_text=output_text,
-        model=version.prompt.target_model,
+        model=model,
         latency_ms=latency_ms,
         style_profile_applied=style_profile.style_profile_id if style_profile else None,
         governance_result=result,
@@ -613,9 +625,7 @@ def promote_example(
     db: Session = Depends(get_db),
     _: User = Depends(require_role("author", "reviewer", "approver")),
 ):
-    run = db.query(Run).filter(Run.run_id == run_id).first()
-    if not run or not run.output_text:
-        raise HTTPException(status_code=404, detail="Runnable output not found")
+    run = _get_real_output(db, run_id)
     example = Example(
         version_id=run.version_id,
         input_payload=run.input_payload,
@@ -637,9 +647,7 @@ def promote_test(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("reviewer", "approver")),
 ):
-    run = db.query(Run).filter(Run.run_id == run_id).first()
-    if not run or not run.output_text:
-        raise HTTPException(status_code=404, detail="Runnable output not found")
+    run = _get_real_output(db, run_id)
     test_case = TestCase(
         version_id=run.version_id,
         name=f"Promoted run {str(run.run_id)[:8]}",

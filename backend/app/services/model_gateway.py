@@ -1,12 +1,12 @@
 import logging
 import re
 import time
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 
 from app.models.version import Version
-from app.models.workflow_v2 import StyleProfile
+from app.models.workflow_v2 import SAMPLE_MODEL, StyleProfile
 from app.models.workflow_v3 import ModelProvider
 from app.services.safe_http import safe_client
 from app.services.secret_store import decrypt_secret
@@ -38,67 +38,56 @@ def governance_block_reason(text: str) -> str | None:
     return None
 
 
-def run_private_gateway(version: Version, payload: dict[str, Any], style_profile: StyleProfile | None) -> tuple[str, int]:
-    started = time.perf_counter()
-    rendered = render_prompt(version.prompt_text, payload)
-    style_instruction = ""
+class ModelResult(NamedTuple):
+    model: str
+    output: str | None = None
+    error: str | None = None
+    latency_ms: int = 0
+
+
+def _sample_output(version: Version, payload: dict[str, Any], style_profile: StyleProfile | None) -> str:
+    style_note = ""
     if style_profile:
         rules = "; ".join(f"{rule.rule_type}: {rule.pattern}" for rule in style_profile.rules)
-        style_instruction = f"\n\nStyle profile applied: {style_profile.name}. Rules: {rules}"
-
-    output = (
-        f"Generated through PromptHub model gateway using approved model {version.prompt.target_model}.\n\n"
-        f"{rendered.strip()}{style_instruction}\n\n"
-        "Draft output:\n"
-        "- Summary: The supplied source material has been transformed for the requested documentation task.\n"
-        "- Key details: Review names, dates, and product facts against the source before publishing.\n"
-        "- Next action: Copy, rate, save as an example, or suggest an improvement."
+        style_note = f"\n\nStyle profile: {style_profile.name}. Rules: {rules}"
+    return (
+        "Sample output: no AI model is connected, so this is not a real result.\n\n"
+        "A connected model would receive this prompt:\n\n"
+        f"{render_prompt(version.prompt_text, payload).strip()}{style_note}"
     )
-    latency_ms = int((time.perf_counter() - started) * 1000) + 80
-    return output, latency_ms
 
 
-def run_configured_provider(
+def run_model(
     version: Version,
     payload: dict[str, Any],
     style_profile: StyleProfile | None,
     provider: ModelProvider | None,
-) -> tuple[str, int]:
+) -> ModelResult:
+    """Runs the prompt on the connected model. Without one, returns text that says it is only a sample."""
     if not provider or provider.status != "Active":
-        return run_private_gateway(version, payload, style_profile)
+        return ModelResult(SAMPLE_MODEL, output=_sample_output(version, payload, style_profile))
 
     prompt = render_prompt(version.prompt_text, payload)
     if style_profile:
         rules = "\n".join(f"- {rule.rule_type}: {rule.pattern} ({rule.message})" for rule in style_profile.rules)
         prompt = f"Follow this approved style profile:\n{rules}\n\n{prompt}"
 
-    started = time.perf_counter()
-    provider_type = provider.provider_type.lower()
-    credentials = decrypt_secret(provider.encrypted_credentials)
-    config = provider.config_json or {}
+    model = provider.model_name[:50]
+    call = PROVIDER_CALLS.get(provider.provider_type.lower())
+    if not call:
+        return ModelResult(model, error=f"PromptHub can't run {provider.provider_type} models yet, so there is no result.")
 
+    started = time.perf_counter()
     try:
-        if provider_type == "internal_http":
-            output = _call_internal_http(config, credentials, prompt, provider.model_name)
-        elif provider_type == "openai":
-            output = _call_openai(config, credentials, prompt, provider.model_name)
-        elif provider_type == "anthropic":
-            output = _call_anthropic(config, credentials, prompt, provider.model_name)
-        elif provider_type == "azure_openai":
-            output = _call_azure_openai(config, credentials, prompt, provider.model_name)
-        elif provider_type == "aws_bedrock":
-            output = (
-                "AWS Bedrock provider is configured. Direct Bedrock invocation requires AWS signing credentials "
-                "and is represented as provider-ready in this deployment."
-            )
-        else:
-            output, _ = run_private_gateway(version, payload, style_profile)
+        output = call(provider.config_json or {}, decrypt_secret(provider.encrypted_credentials), prompt, provider.model_name)
     except (httpx.HTTPError, httpx.InvalidURL, ValueError, AttributeError, IndexError, KeyError, TypeError):
         logger.warning("Model provider %s failed", provider.provider_id, exc_info=True)
-        output = f"Provider call failed. Falling back to local governed draft.\n\n{run_private_gateway(version, payload, style_profile)[0]}"
-
-    latency_ms = int((time.perf_counter() - started) * 1000) + 80
-    return output, latency_ms
+        output = None
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    if not output:
+        error = f"The connected model ({model}) failed, so there is no result. An administrator can check its settings."
+        return ModelResult(model, error=error, latency_ms=latency_ms)
+    return ModelResult(model, output=output, latency_ms=latency_ms)
 
 
 def _timeout(config: dict[str, Any], default: int) -> float:
@@ -184,3 +173,11 @@ def _call_azure_openai(config: dict[str, Any], api_key: str | None, prompt: str,
         response.raise_for_status()
         data = response.json()
     return data.get("choices", [{}])[0].get("message", {}).get("content") or str(data)
+
+
+PROVIDER_CALLS = {
+    "internal_http": _call_internal_http,
+    "openai": _call_openai,
+    "anthropic": _call_anthropic,
+    "azure_openai": _call_azure_openai,
+}

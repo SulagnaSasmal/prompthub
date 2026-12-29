@@ -35,6 +35,12 @@ class Variable(Base):
     version = relationship("Version", back_populates="variables")
 
 
+# Stored as the model of a run that no AI model produced
+SAMPLE_MODEL = "None (sample output)"
+# How sample output began before runs were labeled
+OLD_SAMPLE_STARTS = ("Generated through PromptHub model gateway", "Provider call failed. Falling back", "AWS Bedrock provider is configured.")
+
+
 class Run(Base):
     __tablename__ = "runs"
 
@@ -53,6 +59,10 @@ class Run(Base):
     version = relationship("Version", back_populates="runs")
     runner = relationship("User", foreign_keys=[run_by])
     ratings = relationship("RunRating", back_populates="run", cascade="all, delete-orphan")
+
+    @property
+    def is_sample(self) -> bool:
+        return self.model == SAMPLE_MODEL or (self.output_text or "").startswith(OLD_SAMPLE_STARTS)
 
 
 class RunRating(Base):

@@ -111,17 +111,19 @@ export default function RunsPage() {
                   <td className="px-4 py-3">
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold ${
-                        run.governance_result === "Pass"
+                        run.is_sample
+                          ? "bg-amber-50 text-amber-800"
+                          : run.governance_result === "Pass"
                           ? "bg-emerald-50 text-emerald-700"
                           : "bg-red-50 text-red-700"
                       }`}
                     >
-                      {run.governance_result === "Pass" ? (
+                      {run.governance_result === "Pass" && !run.is_sample ? (
                         <CheckCircle2 className="h-3.5 w-3.5" />
                       ) : (
                         <AlertTriangle className="h-3.5 w-3.5" />
                       )}
-                      {run.governance_result}
+                      {run.is_sample ? "Sample" : run.governance_result}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-slate-600">{run.model}</td>
