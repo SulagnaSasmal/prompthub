@@ -37,6 +37,8 @@ When a prompt enters **In Review**, check:
 
 If satisfied, advance to **Testing**. If not, return to Draft with mandatory comments explaining what needs fixing.
 
+Record the results of steps 2 to 4 on the prompt detail page, in the **Tests**, **Evaluations**, and **Governance** tabs. The forms appear for Reviewers and Approvers while a version is In Review or Testing.
+
 ### Step 2 — Test suite (Testing)
 
 Minimum requirements:

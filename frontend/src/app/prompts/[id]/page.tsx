@@ -21,6 +21,8 @@ import { StatusBadge } from "@/components/prompts/StatusBadge";
 import { RiskBadge } from "@/components/prompts/RiskBadge";
 import { PageHelp } from "@/components/help/PageHelp";
 import { ScoreCard } from "@/components/evaluation/ScoreCard";
+import { EvaluationForm, GovernanceForm, TestCaseForm, TestCaseItem } from "@/components/review/ReviewForms";
+import { useAuth } from "@/components/layout/AuthProvider";
 import { VersionDiff } from "@/components/prompts/VersionDiff";
 import { CheckCircle2, Copy, Download, MessageSquare, Play, Save, ShieldCheck, Sparkles } from "lucide-react";
 
@@ -28,6 +30,7 @@ const RATING_TAGS = ["Useful", "Inaccurate", "Too verbose", "Wrong tone", "Missi
 
 export default function PromptDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
   const [selectedVersion, setSelectedVersion] = useState<Version | null>(null);
@@ -200,6 +203,10 @@ export default function PromptDetailPage() {
     setComments((prev) => [...prev, created]);
     setCommentText("");
   }
+
+  const isReviewer = (user?.roles ?? "").split(",").some((role) => ["reviewer", "approver"].includes(role.trim()));
+  // Results stay as they were once a version is approved.
+  const canRecord = isReviewer && ["In Review", "Testing"].includes(selectedVersion?.status ?? "");
 
   if (!prompt) return <div className="h-64 animate-pulse rounded-lg border border-slate-200 bg-white" />;
 
@@ -404,9 +411,62 @@ export default function PromptDetailPage() {
         </div>
       )}
 
-      {tab === "governance" && <List items={govChecks.map((g) => `${g.check_type}: ${g.result}${g.notes ? ` - ${g.notes}` : ""}`)} empty="No governance checks recorded yet." />}
-      {tab === "tests" && <List items={testCases.map((t) => `${t.name}: ${t.result} - ${t.expected_behavior}`)} empty="No test cases yet." />}
-      {tab === "evaluations" && <div className="space-y-4">{evaluations.map((ev) => <ScoreCard key={ev.evaluation_id} evaluation={ev} />)}</div>}
+      {tab === "governance" && selectedVersion && (
+        <>
+          {canRecord && (
+            <GovernanceForm
+              key={selectedVersion.version_id}
+              versionId={selectedVersion.version_id}
+              risk={prompt.risk_level}
+              checks={govChecks}
+              onSaved={(check) => {
+                setGovChecks((prev) => [...prev, check]);
+                // A second Hallucination flag raises the risk level on the server.
+                if (check.check_type === "Hallucination") api.prompts.get(id).then(setPrompt).catch((e) => setError(e.message));
+              }}
+            />
+          )}
+          <List items={govChecks.map((g) => `${g.check_type}: ${g.result}${g.notes ? ` - ${g.notes}` : ""}`)} empty="No governance checks recorded yet." />
+        </>
+      )}
+      {tab === "tests" && selectedVersion && (
+        <>
+          {canRecord && (
+            <TestCaseForm
+              key={selectedVersion.version_id}
+              versionId={selectedVersion.version_id}
+              risk={prompt.risk_level}
+              count={testCases.length}
+              onSaved={(testCase) => setTestCases((prev) => [testCase, ...prev])}
+            />
+          )}
+          {testCases.length === 0 && <List items={[]} empty="No test cases yet." />}
+          <div className="space-y-3">
+            {testCases.map((testCase) => (
+              <TestCaseItem
+                key={testCase.test_case_id}
+                testCase={testCase}
+                canRecord={canRecord}
+                onSaved={(saved) => setTestCases((prev) => prev.map((t) => (t.test_case_id === saved.test_case_id ? saved : t)))}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {tab === "evaluations" && selectedVersion && (
+        <>
+          {canRecord && (
+            <EvaluationForm
+              key={selectedVersion.version_id}
+              versionId={selectedVersion.version_id}
+              count={evaluations.length}
+              onSaved={(evaluation) => setEvaluations((prev) => [...prev, evaluation])}
+            />
+          )}
+          {evaluations.length === 0 && <List items={[]} empty="No evaluation runs yet." />}
+          <div className="space-y-4">{evaluations.map((ev) => <ScoreCard key={ev.evaluation_id} evaluation={ev} />)}</div>
+        </>
+      )}
       {tab === "comments" && selectedVersion && (
         <div className="rounded-lg border border-slate-200 bg-white p-5">
           <div className="space-y-3">

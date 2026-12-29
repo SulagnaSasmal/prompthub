@@ -1,6 +1,6 @@
 import type { Evaluation } from "@/lib/types";
 
-const METRICS = [
+export const METRICS = [
   { key: "accuracy_score", label: "Accuracy", weight: "30%" },
   { key: "completeness_score", label: "Completeness", weight: "25%" },
   { key: "tone_score", label: "Tone Consistency", weight: "15%" },
