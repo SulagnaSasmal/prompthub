@@ -1,6 +1,5 @@
 import difflib
 import re
-from urllib.parse import urlparse
 from uuid import UUID
 
 import httpx
@@ -46,6 +45,11 @@ from app.services.audit_service import export_audit_events_csv, record_audit_eve
 from app.services.secret_store import encrypt_secret, mask_secret
 
 router = APIRouter(prefix="/api/v1", tags=["workflows-v3"])
+
+GITHUB_PULL_REQUEST = re.compile(
+    r"https?://(?:www\.)?github\.com/(?P<owner>[A-Za-z0-9_.-]{1,100})/(?P<repo>[A-Za-z0-9_.-]{1,100})"
+    r"/pull/(?P<number>[0-9]{1,12})(?:[/?#].*)?"
+)
 
 
 @router.post("/integrations", response_model=IntegrationConnectionOut, status_code=status.HTTP_201_CREATED)
@@ -102,6 +106,8 @@ def publish_run(
     run = db.query(Run).filter(Run.run_id == run_id).first()
     if not run or not run.output_text:
         raise HTTPException(status_code=404, detail="Runnable output not found")
+    if run.run_by != current_user.user_id and not {"reviewer", "approver"}.intersection(current_user.roles.split(",")):
+        raise HTTPException(status_code=403, detail="You can only publish your own runs")
     if run.is_sample:
         raise HTTPException(status_code=400, detail="Sample output can't be published, because no AI model produced it")
 
@@ -412,16 +418,23 @@ def _auth_config_out(config: EnterpriseAuthConfig) -> dict:
 
 
 def _publish_github_pr_comment(locator: str, content: str) -> str:
+    match = GITHUB_PULL_REQUEST.fullmatch(locator.strip())
+    if not match or {match["owner"], match["repo"]} & {".", ".."}:
+        raise HTTPException(status_code=400, detail="Not posted: enter a GitHub pull request link, such as https://github.com/owner/repo/pull/1")
     if not settings.github_token:
-        return f"{locator} (draft only: GITHUB_TOKEN not configured)"
-    parsed = urlparse(locator)
-    parts = [part for part in parsed.path.strip("/").split("/") if part]
-    if parsed.netloc not in {"github.com", "www.github.com"} or len(parts) < 4 or parts[2] != "pull":
-        raise HTTPException(status_code=400, detail="target_reference must be a GitHub pull request URL")
-    owner, repo, number = parts[0], parts[1], parts[3]
-    names_ok = all(re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", name) and name not in {".", ".."} for name in (owner, repo))
-    if not names_ok or not re.fullmatch(r"[0-9]{1,12}", number):
-        raise HTTPException(status_code=400, detail="target_reference must be a GitHub pull request URL")
+        raise HTTPException(status_code=400, detail="Not posted: GitHub isn't connected. An administrator can connect it with a GitHub token.")
+    owner, repo, number = match["owner"], match["repo"], match["number"]
+    try:
+        data = _post_github_comment(owner, repo, number, content)
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail="Not posted: GitHub refused the comment. Check the link, or ask an administrator to check the GitHub token.") from exc
+    except httpx.RequestError as exc:
+        # A timeout can happen after GitHub has saved the comment.
+        raise HTTPException(status_code=502, detail="GitHub didn't answer, so the comment may not be posted. Check the pull request before trying again.") from exc
+    return str(data.get("html_url") or locator)
+
+
+def _post_github_comment(owner: str, repo: str, number: str, content: str) -> dict:
     with httpx.Client(timeout=20.0) as client:
         response = client.post(
             f"https://api.github.com/repos/{owner}/{repo}/issues/{number}/comments",
@@ -434,5 +447,4 @@ def _publish_github_pr_comment(locator: str, content: str) -> str:
             json={"body": content},
         )
         response.raise_for_status()
-        data = response.json()
-    return str(data.get("html_url") or locator)
+        return response.json()

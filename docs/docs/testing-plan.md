@@ -61,6 +61,7 @@ Required pass criteria:
 | Required input block | Open runnable workflow, clear required variable, click Run | API blocks with required-variable message |
 | Successful run | Fill source input and run | Output is generated through backend gateway and run is persisted |
 | Run with no model | Run with no active provider | Output is marked as sample output and cannot be published or become an example or a test case |
+| Publish without GitHub | Publish to a pull request with no `GITHUB_TOKEN` set | "Not posted" message; no publish event is saved |
 | PII block | Use source containing SSN-like text | Run is blocked and audit event is recorded |
 | Rating | Select rating tags and save | Field-quality signal updates |
 | Promote example | Save run as example | Example appears in workflow examples |

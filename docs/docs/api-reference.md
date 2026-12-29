@@ -202,6 +202,7 @@ All scores must be 1–10. The overall score is computed server-side using the w
 | GET | /versions/{id}/field-quality | Aggregate real-usage quality signal | Consumer |
 | POST | /runs/{id}/promote-example | Promote a run to an example | Author |
 | POST | /runs/{id}/promote-test | Promote a run to a test case | Reviewer |
+| POST | /runs/{id}/publish | Publish a run, or post it as a comment on a GitHub pull request; Authors can publish only their own runs | Author |
 | POST | /integrations/{source}/fetch | Pull read-only source content into a run input | Consumer |
 | GET/POST | /comments | Read or post workflow/version/run comments | Consumer |
 
