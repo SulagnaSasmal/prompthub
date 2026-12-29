@@ -123,6 +123,13 @@ Valid transitions and role requirements:
 | Approved | Testing | Approver only |
 | Production | Retired | Approver only |
 
+Moving a version from Testing to Approved also checks its mean evaluation score:
+
+- **Meets the pass mark** (85%, or 90% for High risk): the version is approved.
+- **Low risk, 70% to below 85%:** an Approver must give a reason in `comment`. Otherwise, the request returns 400.
+- **Medium or High risk, 70% to below the pass mark:** the request returns 400.
+- **Below 70%:** the request returns 200, but the version goes back to Draft. Check `status` in the response.
+
 ---
 
 ## Evaluations

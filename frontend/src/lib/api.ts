@@ -21,7 +21,8 @@ function parseErrorMessage(detail: unknown): string {
       })
       .join(", ");
   }
-  if (detail && typeof detail === "object") return JSON.stringify(detail);
+  // Workflow checks send lists of messages, such as { evaluation_errors: ["..."] }.
+  if (detail && typeof detail === "object") return Object.values(detail).flat().map(String).join(". ");
   return "Request failed";
 }
 

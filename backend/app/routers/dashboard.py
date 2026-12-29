@@ -55,13 +55,17 @@ def get_metrics(db: Session = Depends(get_db), _: User = Depends(get_current_use
         .all()
     )
 
-    # Failed prompts last 90 days
+    # Versions sent back to Draft in the last 90 days. A log entry with no earlier status is a new version.
     from datetime import datetime, timedelta
     cutoff = datetime.now(UTC) - timedelta(days=90)
     from app.models.workflow_log import WorkflowLog
     failed_transitions = (
         db.query(WorkflowLog)
-        .filter(WorkflowLog.to_status == "Draft", WorkflowLog.logged_at >= cutoff)
+        .filter(
+            WorkflowLog.to_status == "Draft",
+            WorkflowLog.from_status.isnot(None),
+            WorkflowLog.logged_at >= cutoff,
+        )
         .all()
     )
 

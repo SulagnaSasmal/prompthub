@@ -207,6 +207,7 @@ export interface ReviewQueueItem {
   queue_section: string;
   missing_requirements: string[];
   primary_action: string;
+  approval_reason_required: boolean;
   last_activity: string;
 }
 

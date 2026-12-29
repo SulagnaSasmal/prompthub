@@ -196,6 +196,7 @@ class ReviewQueueItemOut(BaseModel):
     queue_section: str
     missing_requirements: list[str]
     primary_action: str
+    approval_reason_required: bool
     last_activity: datetime
 
 

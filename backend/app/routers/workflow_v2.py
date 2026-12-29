@@ -62,6 +62,7 @@ from app.services.model_gateway import (
     run_configured_provider,
 )
 from app.services.safe_http import BlockedAddressError, fetch_text
+from app.services.workflow import mean_score, needs_approval_reason, pass_mark
 
 router = APIRouter(prefix="/api/v1", tags=["workflows-v2"])
 
@@ -428,7 +429,10 @@ def _review_requirements(version: Version) -> tuple[str, list[str], str]:
         missing.append("3 evaluation runs")
         if version.status == "Testing":
             section = "Low Formal Score"
-    elif sum(float(e.overall_score) for e in version.evaluations) / len(version.evaluations) < 85:
+    elif needs_approval_reason(version):
+        missing.append("Written reason for approval")
+        section = "Low Formal Score"
+    elif mean_score(version) < pass_mark(version.prompt.risk_level):
         missing.append("Formal quality threshold")
         section = "Low Formal Score"
     if any(check.result == "Fail" for check in version.governance_checks):
@@ -941,6 +945,7 @@ def review_queue(db: Session = Depends(get_db), _: User = Depends(require_role("
                 queue_section=section,
                 missing_requirements=missing,
                 primary_action=action,
+                approval_reason_required=version.status == "Testing" and needs_approval_reason(version),
                 last_activity=version.submitted_at or version.created_at,
             )
         )

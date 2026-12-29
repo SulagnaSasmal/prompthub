@@ -51,7 +51,7 @@ Never. Retired versions remain readable forever for audit purposes. Only the tex
 - Below 70%: automatic rejection to Draft
 
 **What happens if my score is between 70% and 84%?**
-An Approver may approve Low risk prompts in this range with documented rationale in the comment field. High risk prompts cannot be approved below 90%.
+An Approver may approve Low risk prompts in this range with documented rationale in the comment field. Medium risk prompts cannot be approved below 85%, and High risk prompts cannot be approved below 90%.
 
 **Why does the hallucination metric use a higher score to indicate lower risk?**
 A score of 10 means zero fabrications observed in testing. A score of 1 means the output was full of fabricated content. Higher score = lower hallucination risk.

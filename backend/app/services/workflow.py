@@ -31,6 +31,12 @@ TRANSITION_ROLES = {
     ("Production", "Retired"): {"approver"},
 }
 
+# Evaluation scores, in percent
+MIN_EVALUATIONS = 3
+PASS_MARK = 85.0
+HIGH_RISK_PASS_MARK = 90.0
+REJECT_BELOW = 70.0
+
 METADATA_REQUIRED = {"name", "description", "category", "subcategory", "target_model"}
 
 
@@ -65,22 +71,38 @@ def _check_test_cases(version: Version) -> list[str]:
     return errors
 
 
-def _check_evaluation(version: Version) -> list[str]:
-    errors = []
+def pass_mark(risk_level: str) -> float:
+    return HIGH_RISK_PASS_MARK if risk_level == "High" else PASS_MARK
+
+
+def mean_score(version: Version) -> float | None:
+    """The version's recorded score, or None until it has enough evaluation runs."""
     evals = version.evaluations
-    if len(evals) < 3:
-        errors.append(f"Minimum 3 evaluation runs required (have {len(evals)})")
-        return errors
-    mean_score = sum(float(e.overall_score) for e in evals) / len(evals)
-    threshold = 90.0 if version.prompt.risk_level == "High" else 85.0
-    if mean_score < 70:
-        errors.append(f"Mean evaluation score {mean_score:.1f}% is below 70% — rejected to Draft")
-    elif mean_score < threshold:
-        errors.append(
-            f"Mean evaluation score {mean_score:.1f}% is below {threshold}% threshold "
-            "(Approver may override for Low risk with rationale)"
-        )
-    return errors
+    if len(evals) < MIN_EVALUATIONS:
+        return None
+    return sum(float(e.overall_score) for e in evals) / len(evals)
+
+
+def needs_approval_reason(version: Version) -> bool:
+    """Low risk versions just under the pass mark can be approved, but only with a written reason."""
+    score = mean_score(version)
+    return score is not None and version.prompt.risk_level == "Low" and REJECT_BELOW <= score < PASS_MARK
+
+
+def _check_evaluation(version: Version, actor_roles: set, comment: str | None) -> list[str]:
+    score = mean_score(version)
+    if score is None:
+        return [f"Minimum {MIN_EVALUATIONS} evaluation runs required (have {len(version.evaluations)})"]
+    if needs_approval_reason(version):
+        if "approver" not in actor_roles:
+            return [f"Mean evaluation score {score:.1f}% is below {PASS_MARK:.0f}%, so only an Approver can approve it"]
+        if not (comment or "").strip():
+            return [f"Mean evaluation score {score:.1f}% is below {PASS_MARK:.0f}%. Give a reason for approving it"]
+        return []
+    required = pass_mark(version.prompt.risk_level)
+    if score < required:
+        return [f"Mean evaluation score {score:.1f}% is below the {required:.0f}% needed for {version.prompt.risk_level} risk"]
+    return []
 
 
 def _check_governance(version: Version) -> list[str]:
@@ -154,11 +176,15 @@ def transition(
         test_errors = _check_test_cases(version)
         if test_errors:
             raise HTTPException(status_code=400, detail={"test_errors": test_errors})
-        eval_errors = _check_evaluation(version)
-        # Hard block only below 70%; 70-84 is a warning (approver may override via comment)
-        hard_fails = [e for e in eval_errors if "below 70%" in e]
-        if hard_fails:
-            raise HTTPException(status_code=400, detail={"evaluation_errors": hard_fails})
+        score = mean_score(version)
+        if score is not None and score < REJECT_BELOW:
+            # The request was to approve, but a score this low sends the version back to its author.
+            to_status = "Draft"
+            comment = f"Rejected automatically: mean evaluation score {score:.1f}% is below {REJECT_BELOW:.0f}%"
+        else:
+            eval_errors = _check_evaluation(version, actor_roles, comment)
+            if eval_errors:
+                raise HTTPException(status_code=400, detail={"evaluation_errors": eval_errors})
 
     if to_status == "Production":
         gov_errors = _check_governance(version)

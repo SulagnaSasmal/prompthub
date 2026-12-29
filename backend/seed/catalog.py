@@ -907,11 +907,12 @@ def seed():
 
                     # Add evaluations (3 runs)
                     base_scores = {
-                        "High": (9, 8, 9, 8, 9),
-                        "Medium": (8, 8, 8, 7, 8),
-                        "Low": (8, 7, 8, 8, 7),
+                        # Accuracy, completeness, tone, hallucination, formatting. Each set meets its pass mark.
+                        "High": (10, 9, 9, 9, 9),
+                        "Medium": (9, 9, 8, 8, 9),
+                        "Low": (9, 9, 8, 9, 9),
                     }
-                    bs = base_scores.get(pd["risk_level"], (8, 7, 8, 7, 8))
+                    bs = base_scores.get(pd["risk_level"], base_scores["Medium"])
                     for run in range(1, 4):
                         overall = round(
                             bs[0] * 10 * 0.30 +
@@ -973,7 +974,7 @@ def seed():
                             from_status=from_s,
                             to_status=to_s,
                             actor_id=approver.user_id,
-                            comment=f"Promoted to {to_s}",
+                            comment=f"Promoted to {to_s}" if from_s else "Created",
                         )
                         db.add(wl)
 

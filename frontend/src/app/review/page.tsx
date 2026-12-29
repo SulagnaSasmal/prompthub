@@ -25,6 +25,8 @@ export default function ReviewQueuePage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [section, setSection] = useState("All");
+  const [reasonFor, setReasonFor] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
 
   async function load() {
     const nextItems = await api.workflows.reviewQueue();
@@ -51,12 +53,19 @@ export default function ReviewQueuePage() {
     };
   }, []);
 
-  async function transition(item: ReviewQueueItem, toStatus: string) {
+  async function transition(item: ReviewQueueItem, toStatus: string, approvalReason?: string) {
     setError("");
     setMessage("");
+    // An approval can need a written reason, so never send stock text in its place.
+    const comment = toStatus === "Approved" ? approvalReason : `Review Queue action: ${item.status} to ${toStatus}`;
     try {
-      await api.versions.transition(item.version_id, toStatus, `Review Queue action: ${item.status} to ${toStatus}`);
-      setMessage(`${item.workflow_name} moved to ${toStatus}.`);
+      const updated = await api.versions.transition(item.version_id, toStatus, comment);
+      setMessage(
+        toStatus === "Approved" && updated.status === "Draft"
+          ? `${item.workflow_name} went back to Draft because its evaluation score is below 70%.`
+          : `${item.workflow_name} moved to ${updated.status}.`
+      );
+      setReasonFor(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not transition workflow");
@@ -180,7 +189,17 @@ export default function ReviewQueuePage() {
                         Open
                       </Link>
                       {nextStatus(item) && (
-                        <button onClick={() => transition(item, nextStatus(item)!)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">
+                        <button
+                          onClick={() => {
+                            if (item.approval_reason_required) {
+                              setReason("");
+                              setReasonFor(item.version_id);
+                            } else {
+                              transition(item, nextStatus(item)!);
+                            }
+                          }}
+                          className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
+                        >
                           {item.primary_action}
                         </button>
                       )}
@@ -190,6 +209,28 @@ export default function ReviewQueuePage() {
                         </button>
                       )}
                     </div>
+                    {reasonFor === item.version_id && (
+                      <form
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          transition(item, "Approved", reason.trim());
+                        }}
+                        className="mt-3 space-y-2"
+                      >
+                        <label className="block text-xs font-medium text-slate-700">
+                          Score is below 85%. Why approve it?
+                          <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} autoFocus className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal" />
+                        </label>
+                        <div className="flex gap-2">
+                          <button type="submit" disabled={!reason.trim()} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                            Approve with reason
+                          </button>
+                          <button type="button" onClick={() => setReasonFor(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}
