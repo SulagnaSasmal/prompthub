@@ -89,10 +89,10 @@ export default function LibraryPage() {
           onChange={(e) => setSearch(e.target.value)}
           className="border border-slate-200 rounded-lg px-3 py-2 text-sm w-56 focus:outline-none focus:ring-2 focus:ring-brand-500"
         />
-        <Select label="Category" value={category} options={CATEGORIES} onChange={setCategory} />
-        <Select label="Task type" value={taskType} options={TASK_TYPES} onChange={setTaskType} />
-        <Select label="Status" value={status} options={STATUSES} onChange={setStatus} />
-        <Select label="Risk" value={risk} options={RISKS} onChange={setRisk} />
+        <Select allLabel="All categories" value={category} options={CATEGORIES} onChange={setCategory} />
+        <Select allLabel="All task types" value={taskType} options={TASK_TYPES} onChange={setTaskType} />
+        <Select allLabel="All statuses" value={status} options={STATUSES} onChange={setStatus} />
+        <Select allLabel="All risks" value={risk} options={RISKS} onChange={setRisk} />
       </div>
 
       {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
@@ -120,12 +120,12 @@ export default function LibraryPage() {
 }
 
 function Select({
-  label,
+  allLabel,
   value,
   options,
   onChange,
 }: {
-  label: string;
+  allLabel: string;
   value: string;
   options: string[];
   onChange: (v: string) => void;
@@ -138,7 +138,7 @@ function Select({
     >
       {options.map((o) => (
         <option key={o} value={o}>
-          {o === "All" ? `All ${label}s` : o}
+          {o === "All" ? allLabel : o}
         </option>
       ))}
     </select>
