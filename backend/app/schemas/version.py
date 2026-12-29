@@ -3,11 +3,15 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.schemas.workflow_v2 import VariableIn
+
 
 class VersionCreate(BaseModel):
     version_number: str
     prompt_text: str
     change_summary: str
+    # Leave out to add them later with POST /versions/{id}/variables
+    variables: list[VariableIn] | None = None
 
 
 class TransitionRequest(BaseModel):

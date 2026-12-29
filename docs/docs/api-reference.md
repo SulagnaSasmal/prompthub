@@ -105,6 +105,10 @@ Create a reset token to give to the user privately.
 | GET | /versions/{id}/diff/{other_id} | Side-by-side diff | Consumer |
 | POST | /versions/{id}/transition | Workflow transition | Per state |
 
+`POST /prompts/{id}/versions` accepts an optional `variables` list, so you can save a version and its variables together. The list must match the `{{names}}` in the prompt text.
+
+Once a version is Approved, Production, or Retired, requests to add test cases, record test results, record governance checks, or change its variables return 400. Promoting a run to a test case still works, so that good results carry forward to the next version.
+
 **Transition body:**
 ```json
 { "to_status": "In Review", "comment": "Optional reason" }

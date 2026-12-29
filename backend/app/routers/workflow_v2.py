@@ -58,7 +58,6 @@ from app.schemas.workflow_v2 import (
 from app.services.audit_service import record_audit_event
 from app.services.model_gateway import (
     governance_block_reason,
-    referenced_variables,
     run_configured_provider,
 )
 from app.services.safe_http import BlockedAddressError, fetch_text
@@ -67,11 +66,12 @@ from app.services.workflow import (
     missing_governance_checks,
     needs_approval_reason,
     pass_mark,
+    require_open,
+    validate_variables,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["workflows-v2"])
 
-VALID_VAR_TYPES = {"text", "long-text", "select", "source-reference"}
 RATING_TAGS = {"Useful", "Inaccurate", "Too verbose", "Wrong tone", "Missing details", "Hallucinated content"}
 RISK_RATING_TAGS = {"Inaccurate", "Hallucinated content"}
 
@@ -113,22 +113,6 @@ def _get_version(db: Session, version_id: UUID) -> Version:
     if not version:
         raise HTTPException(status_code=404, detail="Version not found")
     return version
-
-
-def _validate_variable_contract(version: Version, incoming: list[VariableIn] | None = None) -> None:
-    declared = {v.name for v in version.variables}
-    if incoming is not None:
-        declared = {v.name for v in incoming}
-    referenced = referenced_variables(version.prompt_text)
-    undeclared = sorted(referenced - declared)
-    unused = sorted(declared - referenced)
-    if undeclared or unused:
-        detail: dict[str, list[str]] = {}
-        if undeclared:
-            detail["undeclared_variables"] = undeclared
-        if unused:
-            detail["unused_variables"] = unused
-        raise HTTPException(status_code=400, detail=detail)
 
 
 def _style_flags(profile: StyleProfile, text: str) -> list[StyleFlag]:
@@ -465,10 +449,8 @@ def define_variables(
     _: User = Depends(require_role("author", "reviewer", "approver")),
 ):
     version = _get_version(db, version_id)
-    for variable in body:
-        if variable.var_type not in VALID_VAR_TYPES:
-            raise HTTPException(status_code=400, detail=f"var_type must be one of {sorted(VALID_VAR_TYPES)}")
-    _validate_variable_contract(version, body)
+    require_open(version)
+    validate_variables(version.prompt_text, body)
     db.query(Variable).filter(Variable.version_id == version_id).delete()
     created = [Variable(version_id=version_id, **variable.model_dump()) for variable in body]
     db.add_all(created)

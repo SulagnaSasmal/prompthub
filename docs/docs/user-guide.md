@@ -119,9 +119,11 @@ The **quality score** in the top right is the mean of all evaluation runs for th
 2. Click **+ New Version**.
 3. Enter:
     - **Version number** — follow the scheme: X.0 for major changes, X.Y for minor
-    - **Prompt text** — the full text of the new version
+    - **Prompt text** — the full text of the new version, with a variable such as `{{source_text}}` wherever people enter their own material
+    - **Variables** — a label and type for each variable found in the text
     - **Change summary** — one sentence describing what changed and why
-4. Click **Save**. The new version is created in Draft status.
+4. Click **Save version**. The new version is created in Draft status.
+5. Run it, and save a good result with **Example**. Approval needs at least one example.
 
 Previous version's test cases are automatically copied forward as your starting test suite.
 

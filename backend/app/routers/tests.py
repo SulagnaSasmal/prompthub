@@ -10,6 +10,7 @@ from app.models.test_case import TestCase
 from app.models.user import User
 from app.models.version import Version
 from app.schemas.test_case import TestCaseCreate, TestCaseOut, TestResultUpdate
+from app.services.workflow import require_open
 
 router = APIRouter(prefix="/api/v1", tags=["tests"])
 
@@ -24,6 +25,7 @@ def add_test_case(
     version = db.query(Version).filter(Version.version_id == version_id).first()
     if not version:
         raise HTTPException(status_code=404, detail="Version not found")
+    require_open(version)
     tc = TestCase(version_id=version_id, **body.model_dump())
     db.add(tc)
     db.commit()
@@ -48,6 +50,7 @@ def record_test_result(
         raise HTTPException(status_code=404, detail="Test case not found")
     if body.result not in ("Pass", "Fail"):
         raise HTTPException(status_code=400, detail="result must be Pass or Fail")
+    require_open(tc.version)
     tc.result = body.result
     tc.evidence = body.evidence
     tc.tested_by = current_user.user_id

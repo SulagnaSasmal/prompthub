@@ -9,6 +9,7 @@ from app.models.governance import CHECK_TYPES, GovernanceCheck
 from app.models.user import User
 from app.models.version import Version
 from app.schemas.governance import GovernanceCheckCreate, GovernanceCheckOut
+from app.services.workflow import require_open
 
 router = APIRouter(prefix="/api/v1/versions", tags=["governance"])
 
@@ -29,6 +30,7 @@ def record_governance_check(
     version = db.query(Version).filter(Version.version_id == version_id).first()
     if not version:
         raise HTTPException(status_code=404, detail="Version not found")
+    require_open(version)
     check = GovernanceCheck(
         version_id=version_id,
         check_type=body.check_type,

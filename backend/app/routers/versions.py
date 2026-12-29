@@ -9,6 +9,7 @@ from app.dependencies import get_current_user, require_role
 from app.models.prompt import Prompt
 from app.models.user import User
 from app.models.version import Version
+from app.models.workflow_v2 import Variable
 from app.schemas.version import DiffOut, TransitionRequest, VersionCreate, VersionOut
 from app.services import workflow
 
@@ -36,6 +37,8 @@ def create_version(
     ).first()
     if existing:
         raise HTTPException(status_code=400, detail="Version number already exists for this prompt")
+    if body.variables is not None:
+        workflow.validate_variables(body.prompt_text, body.variables)
     version = Version(
         prompt_id=prompt_id,
         version_number=body.version_number,
@@ -43,6 +46,7 @@ def create_version(
         change_summary=body.change_summary,
         created_by=current_user.user_id,
         status="Draft",
+        variables=[Variable(**v.model_dump()) for v in body.variables or []],
     )
     db.add(version)
     # Copy test cases from previous version if any

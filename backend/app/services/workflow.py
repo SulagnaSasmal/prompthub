@@ -38,7 +38,35 @@ PASS_MARK = 85.0
 HIGH_RISK_PASS_MARK = 90.0
 REJECT_BELOW = 70.0
 
+# A version's evidence can't change in these states. An Approver can return an Approved version to Testing.
+LOCKED_STATUSES = {"Approved", "Production", "Retired"}
+
+VARIABLE_TYPES = ("text", "long-text", "select", "source-reference")
+
 METADATA_REQUIRED = {"name", "description", "category", "subcategory", "target_model"}
+
+
+def require_open(version: Version) -> None:
+    if version.status in LOCKED_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"This version is {version.status}, so its record can't change. Create a new version instead",
+        )
+
+
+def validate_variables(prompt_text: str, variables: list) -> None:
+    """The declared variables must be valid and match the {{names}} in the prompt text."""
+    if any(v.var_type not in VARIABLE_TYPES for v in variables):
+        raise HTTPException(status_code=400, detail=f"var_type must be one of {', '.join(VARIABLE_TYPES)}")
+    declared = {v.name for v in variables}
+    referenced = referenced_variables(prompt_text)
+    detail = {}
+    if referenced - declared:
+        detail["undeclared_variables"] = sorted(referenced - declared)
+    if declared - referenced:
+        detail["unused_variables"] = sorted(declared - referenced)
+    if detail:
+        raise HTTPException(status_code=400, detail=detail)
 
 
 def _check_metadata(version: Version) -> list[str]:

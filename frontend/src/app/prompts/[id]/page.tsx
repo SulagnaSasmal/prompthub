@@ -23,6 +23,7 @@ import { PageHelp } from "@/components/help/PageHelp";
 import { ScoreCard } from "@/components/evaluation/ScoreCard";
 import { EvaluationForm, GovernanceForm, TestCaseForm, TestCaseItem } from "@/components/review/ReviewForms";
 import { useAuth } from "@/components/layout/AuthProvider";
+import { VersionForm } from "@/components/prompts/VersionForm";
 import { VersionDiff } from "@/components/prompts/VersionDiff";
 import { CheckCircle2, Copy, Download, MessageSquare, Play, Save, ShieldCheck, Sparkles } from "lucide-react";
 
@@ -54,6 +55,8 @@ export default function PromptDetailPage() {
   const [running, setRunning] = useState(false);
   const [tab, setTab] = useState<"run" | "governance" | "tests" | "evaluations" | "comments" | "history">("run");
   const [diffWith, setDiffWith] = useState("");
+  const [addingVersion, setAddingVersion] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     api.prompts.get(id).then(setPrompt).catch((e) => setError(e.message));
@@ -204,7 +207,27 @@ export default function PromptDetailPage() {
     setCommentText("");
   }
 
-  const isReviewer = (user?.roles ?? "").split(",").some((role) => ["reviewer", "approver"].includes(role.trim()));
+  async function submitForReview() {
+    if (!selectedVersion) return;
+    setError("");
+    setMessage("");
+    setSubmitting(true);
+    try {
+      const updated = await api.versions.transition(selectedVersion.version_id, "In Review");
+      setVersions((prev) => prev.map((v) => (v.version_id === updated.version_id ? updated : v)));
+      setSelectedVersion(updated);
+      setPrompt(await api.prompts.get(id));
+      setMessage(`v${updated.version_number} is now in review.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not submit the version");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const roles = (user?.roles ?? "").split(",").map((role) => role.trim());
+  const isReviewer = roles.some((role) => ["reviewer", "approver"].includes(role));
+  const canWrite = isReviewer || roles.includes("author");
   // Results stay as they were once a version is approved.
   const canRecord = isReviewer && ["In Review", "Testing"].includes(selectedVersion?.status ?? "");
 
@@ -269,10 +292,48 @@ export default function PromptDetailPage() {
             {item}
           </button>
         ))}
+        {canWrite && !addingVersion && (
+          <div className="ml-auto flex gap-2">
+            <button onClick={() => { setMessage(""); setError(""); setAddingVersion(true); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
+              + New Version
+            </button>
+            {selectedVersion?.status === "Draft" && (
+              <button onClick={submitForReview} disabled={submitting} className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
+                Submit for Review
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {message && <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>}
+
+      {addingVersion && (
+        <VersionForm
+          promptId={id}
+          versions={versions}
+          base={selectedVersion}
+          baseVariables={variables}
+          onSaved={(version) => {
+            setVersions((prev) => [version, ...prev]);
+            setSelectedVersion(version);
+            setRun(null);
+            setAddingVersion(false);
+            setMessage(`v${version.version_number} saved as a Draft. Run it, save a good result as an example, then submit it for review.`);
+          }}
+          onCancel={() => setAddingVersion(false)}
+        />
+      )}
+      {!addingVersion && !selectedVersion && (
+        <p className="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-500">This prompt has no text yet. Add its first version to get started.</p>
+      )}
+      {!addingVersion && selectedVersion && (
+        <details className="mb-4 rounded-lg border border-slate-200 bg-white p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-900">Prompt text</summary>
+          <pre className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{selectedVersion.prompt_text}</pre>
+        </details>
+      )}
 
       {tab === "run" && selectedVersion && (
         <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
