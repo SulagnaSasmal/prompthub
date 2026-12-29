@@ -5,14 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies import get_current_user, require_role
-from app.models.governance import GovernanceCheck
+from app.models.governance import CHECK_TYPES, GovernanceCheck
 from app.models.user import User
 from app.models.version import Version
 from app.schemas.governance import GovernanceCheckCreate, GovernanceCheckOut
 
 router = APIRouter(prefix="/api/v1/versions", tags=["governance"])
 
-VALID_CHECK_TYPES = {"PII", "Compliance", "Bias", "Hallucination", "Ownership"}
 VALID_RESULTS = {"Pass", "Flag", "Fail"}
 
 
@@ -23,8 +22,8 @@ def record_governance_check(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("reviewer", "approver")),
 ):
-    if body.check_type not in VALID_CHECK_TYPES:
-        raise HTTPException(status_code=400, detail=f"check_type must be one of {VALID_CHECK_TYPES}")
+    if body.check_type not in CHECK_TYPES:
+        raise HTTPException(status_code=400, detail=f"check_type must be one of {', '.join(CHECK_TYPES)}")
     if body.result not in VALID_RESULTS:
         raise HTTPException(status_code=400, detail=f"result must be one of {VALID_RESULTS}")
     version = db.query(Version).filter(Version.version_id == version_id).first()

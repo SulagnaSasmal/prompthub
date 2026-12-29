@@ -123,7 +123,7 @@ Valid transitions and role requirements:
 | Approved | Testing | Approver only |
 | Production | Retired | Approver only |
 
-Moving a version from Testing to Approved also checks its mean evaluation score:
+Moving a version from Testing to Approved requires all five governance checks (PII, Compliance, Bias, Hallucination, and Ownership) to be recorded. It also checks the mean evaluation score:
 
 - **Meets the pass mark** (85%, or 90% for High risk): the version is approved.
 - **Low risk, 70% to below 85%:** an Approver must give a reason in `comment`. Otherwise, the request returns 400.

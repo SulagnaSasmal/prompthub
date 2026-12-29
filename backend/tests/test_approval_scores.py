@@ -1,10 +1,11 @@
-"""Approval follows the documented pass marks, and the dashboard counts only real rejections."""
+"""Approval follows the documented pass marks and governance checks, and the dashboard counts only real rejections."""
 import uuid
 
 import pytest
 from fastapi import HTTPException
 
 from app.models.evaluation import Evaluation
+from app.models.governance import CHECK_TYPES, GovernanceCheck
 from app.models.prompt import Prompt
 from app.models.test_case import TestCase
 from app.models.user import User
@@ -16,7 +17,7 @@ from app.services import workflow
 
 @pytest.fixture()
 def make_version(db):
-    def _make(risk, score, runs=3):
+    def _make(risk, score, runs=3, checks=CHECK_TYPES):
         author, other = uuid.uuid4(), uuid.uuid4()
         prompt = Prompt(
             name=f"Prompt {uuid.uuid4()}", description="d", category="Documentation", subcategory="s",
@@ -39,6 +40,10 @@ def make_version(db):
             db.add(Evaluation(
                 version_id=version.version_id, run_number=run + 1, accuracy_score=8, completeness_score=8, tone_score=8,
                 hallucination_score=8, formatting_score=8, overall_score=score, evaluated_by=other,
+            ))
+        for check_type in checks:
+            db.add(GovernanceCheck(
+                version_id=version.version_id, check_type=check_type, result="Pass", checked_by=other,
             ))
         db.commit()
         return version
@@ -85,6 +90,15 @@ def test_too_few_evaluations_are_refused(db, make_version):
         approve(db, make_version("Low", 95, runs=2))
 
 
+@pytest.mark.parametrize("missing", CHECK_TYPES)
+def test_every_governance_check_must_be_recorded(db, make_version, missing):
+    version = make_version("Medium", 95, checks=[c for c in CHECK_TYPES if c != missing])
+    with pytest.raises(HTTPException) as refused:
+        approve(db, version)
+    assert refused.value.detail == {"governance_errors": [f"Governance checks not recorded: {missing}"]}
+    assert version.status == "Testing"
+
+
 def test_very_low_score_returns_to_draft_and_counts_as_failed(client, db, sign_in, make_version):
     headers = {"Authorization": f"Bearer {sign_in()}"}
 
@@ -111,4 +125,5 @@ def test_review_queue_says_when_a_reason_is_needed(client, sign_in, make_version
     by_id = {item["version_id"]: item for item in items}
     assert by_id[str(low.version_id)]["approval_reason_required"] is True
     assert by_id[str(high.version_id)]["approval_reason_required"] is False
+    assert by_id[str(low.version_id)]["primary_action"] == "Approve"
     assert "Formal quality threshold" in by_id[str(high.version_id)]["missing_requirements"]

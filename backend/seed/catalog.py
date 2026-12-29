@@ -18,7 +18,7 @@ from pydantic import TypeAdapter, ValidationError
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models.evaluation import Evaluation
-from app.models.governance import GovernanceCheck
+from app.models.governance import CHECK_TYPES, GovernanceCheck
 from app.models.prompt import Prompt
 from app.models.test_case import TestCase
 from app.models.user import User
@@ -951,7 +951,7 @@ def seed():
                         db.add(tc)
 
                     # Governance checks
-                    for check_type in ["PII", "Compliance", "Ownership"]:
+                    for check_type in CHECK_TYPES:
                         gc = GovernanceCheck(
                             version_id=v.version_id,
                             check_type=check_type,

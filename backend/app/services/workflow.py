@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.models.governance import CHECK_TYPES
 from app.models.version import Version
 from app.models.workflow_log import WorkflowLog
 from app.services.audit_service import record_audit_event
@@ -105,6 +106,11 @@ def _check_evaluation(version: Version, actor_roles: set, comment: str | None) -
     return []
 
 
+def missing_governance_checks(version: Version) -> list[str]:
+    recorded = {c.check_type for c in version.governance_checks}
+    return [check_type for check_type in CHECK_TYPES if check_type not in recorded]
+
+
 def _check_governance(version: Version) -> list[str]:
     errors = []
     pii_fails = [c for c in version.governance_checks if c.check_type == "PII" and c.result == "Fail"]
@@ -185,6 +191,12 @@ def transition(
             eval_errors = _check_evaluation(version, actor_roles, comment)
             if eval_errors:
                 raise HTTPException(status_code=400, detail={"evaluation_errors": eval_errors})
+            missing_checks = missing_governance_checks(version)
+            if missing_checks:
+                raise HTTPException(
+                    status_code=400,
+                    detail={"governance_errors": [f"Governance checks not recorded: {', '.join(missing_checks)}"]},
+                )
 
     if to_status == "Production":
         gov_errors = _check_governance(version)

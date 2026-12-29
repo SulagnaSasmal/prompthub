@@ -62,7 +62,12 @@ from app.services.model_gateway import (
     run_configured_provider,
 )
 from app.services.safe_http import BlockedAddressError, fetch_text
-from app.services.workflow import mean_score, needs_approval_reason, pass_mark
+from app.services.workflow import (
+    mean_score,
+    missing_governance_checks,
+    needs_approval_reason,
+    pass_mark,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["workflows-v2"])
 
@@ -401,10 +406,10 @@ def _review_requirements(version: Version) -> tuple[str, list[str], str]:
     required_tests = 5 if version.prompt.risk_level == "High" else 3
     if version.status == "In Review":
         section = "Needs Review"
-        action = "Advance to testing or return to draft"
+        action = "Move to Testing"
     elif version.status == "Testing":
         section = "Needs Tests"
-        action = "Complete tests and evaluations"
+        action = "Approve"
     elif version.status == "Approved":
         section = "Ready for Approval"
         action = "Promote to Production"
@@ -435,6 +440,9 @@ def _review_requirements(version: Version) -> tuple[str, list[str], str]:
     elif mean_score(version) < pass_mark(version.prompt.risk_level):
         missing.append("Formal quality threshold")
         section = "Low Formal Score"
+    missing_checks = missing_governance_checks(version)
+    if missing_checks:
+        missing.append(f"Governance checks ({', '.join(missing_checks)})")
     if any(check.result == "Fail" for check in version.governance_checks):
         missing.append("Failed governance check")
         section = "Failed Governance"
