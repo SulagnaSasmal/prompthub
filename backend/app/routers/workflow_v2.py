@@ -60,6 +60,7 @@ from app.services.model_gateway import (
     governance_block_reason,
     run_model,
 )
+from app.services.run_access import check_run_access
 from app.services.safe_http import BlockedAddressError, fetch_text
 from app.services.workflow import (
     mean_score,
@@ -115,11 +116,12 @@ def _get_version(db: Session, version_id: UUID) -> Version:
     return version
 
 
-def _get_real_output(db: Session, run_id: UUID) -> Run:
+def _get_real_output(db: Session, run_id: UUID, user: User) -> Run:
     """A run that can count as evidence for approval."""
     run = db.query(Run).filter(Run.run_id == run_id).first()
     if not run or not run.output_text:
         raise HTTPException(status_code=404, detail="Runnable output not found")
+    check_run_access(run, user, "promote")
     if run.is_sample:
         raise HTTPException(status_code=400, detail="Sample output can't be used as an example or a test case, because no AI model produced it")
     return run
@@ -580,6 +582,7 @@ def rate_run(run_id: UUID, body: RatingIn, db: Session = Depends(get_db), curren
     run = db.query(Run).filter(Run.run_id == run_id).first()
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
+    check_run_access(run, current_user, "rate")
     invalid = sorted(set(body.tags) - RATING_TAGS)
     if invalid:
         raise HTTPException(status_code=400, detail=f"Unknown rating tags: {invalid}")
@@ -623,9 +626,9 @@ def promote_example(
     run_id: UUID,
     body: PromoteRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("author", "reviewer", "approver")),
+    current_user: User = Depends(require_role("author", "reviewer", "approver")),
 ):
-    run = _get_real_output(db, run_id)
+    run = _get_real_output(db, run_id, current_user)
     example = Example(
         version_id=run.version_id,
         input_payload=run.input_payload,
@@ -634,7 +637,7 @@ def promote_example(
         source_run_id=run.run_id,
     )
     db.add(example)
-    record_audit_event(db, event_type="example.promoted_from_run", target_type="run", target_id=run.run_id, actor_id=_.user_id)
+    record_audit_event(db, event_type="example.promoted_from_run", target_type="run", target_id=run.run_id, actor_id=current_user.user_id)
     db.commit()
     db.refresh(example)
     return example
@@ -647,7 +650,7 @@ def promote_test(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("reviewer", "approver")),
 ):
-    run = _get_real_output(db, run_id)
+    run = _get_real_output(db, run_id, current_user)
     test_case = TestCase(
         version_id=run.version_id,
         name=f"Promoted run {str(run.run_id)[:8]}",
@@ -840,9 +843,7 @@ def export_run(
     )
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
-    roles = set(current_user.roles.split(","))
-    if run.run_by != current_user.user_id and not roles.intersection({"reviewer", "approver"}):
-        raise HTTPException(status_code=403, detail="You can only export your own runs")
+    check_run_access(run, current_user, "export")
     workflow_name = run.version.prompt.name
     safe_name = workflow_name.lower().replace(" ", "-")
     output_text = run.output_text or run.blocked_reason or "No output was generated."
@@ -973,13 +974,23 @@ def deployments(db: Session = Depends(get_db), _: User = Depends(require_role("a
     ]
 
 
+def _check_comment_target(db: Session, target_type: str, target_id: UUID, user: User, action: str) -> None:
+    if target_type != "run":
+        return
+    run = db.query(Run).filter(Run.run_id == target_id).first()
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+    check_run_access(run, user, action)
+
+
 @router.get("/comments", response_model=list[CommentOut])
 def list_comments(
     target_type: str,
     target_id: UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
+    _check_comment_target(db, target_type, target_id, current_user, "read comments on")
     return (
         db.query(Comment)
         .filter(Comment.target_type == target_type, Comment.target_id == target_id)
@@ -992,6 +1003,7 @@ def list_comments(
 def create_comment(body: CommentIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if body.target_type not in {"workflow", "version", "run"}:
         raise HTTPException(status_code=400, detail="target_type must be workflow, version, or run")
+    _check_comment_target(db, body.target_type, body.target_id, current_user, "comment on")
     comment = Comment(**body.model_dump(), author_id=current_user.user_id)
     db.add(comment)
     record_audit_event(

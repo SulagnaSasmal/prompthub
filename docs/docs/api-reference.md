@@ -198,13 +198,13 @@ All scores must be 1–10. The overall score is computed server-side using the w
 | GET/POST | /versions/{id}/examples | Read or create good input/output examples | Author |
 | POST | /versions/{id}/run | Execute through the server-side model gateway and persist the run | Consumer for Approved/Production |
 | GET | /runs | Run history; Consumers see own runs, Reviewers can see all | Consumer |
-| POST | /runs/{id}/rating | Submit structured output feedback | Consumer |
+| POST | /runs/{id}/rating | Submit structured output feedback on your own run; Reviewers and Approvers can rate any run | Consumer |
 | GET | /versions/{id}/field-quality | Aggregate real-usage quality signal | Consumer |
-| POST | /runs/{id}/promote-example | Promote a run to an example | Author |
+| POST | /runs/{id}/promote-example | Promote a run to an example; Authors can promote only their own runs | Author |
 | POST | /runs/{id}/promote-test | Promote a run to a test case | Reviewer |
 | POST | /runs/{id}/publish | Publish a run, or post it as a comment on a GitHub pull request; Authors can publish only their own runs | Author |
 | POST | /integrations/{source}/fetch | Pull read-only source content into a run input | Consumer |
-| GET/POST | /comments | Read or post workflow/version/run comments | Consumer |
+| GET/POST | /comments | Read or post workflow/version/run comments; run comments are limited to the run's owner, Reviewers, and Approvers | Consumer |
 
 The run endpoint enforces role/status access, required variables, governance checks, approved model routing, persistence, and blocked-attempt logging. The browser never receives model credentials.
 

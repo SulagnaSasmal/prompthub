@@ -42,6 +42,7 @@ from app.schemas.workflow_v3 import (
     WorkflowPackOut,
 )
 from app.services.audit_service import export_audit_events_csv, record_audit_event
+from app.services.run_access import check_run_access
 from app.services.secret_store import encrypt_secret, mask_secret
 
 router = APIRouter(prefix="/api/v1", tags=["workflows-v3"])
@@ -106,8 +107,7 @@ def publish_run(
     run = db.query(Run).filter(Run.run_id == run_id).first()
     if not run or not run.output_text:
         raise HTTPException(status_code=404, detail="Runnable output not found")
-    if run.run_by != current_user.user_id and not {"reviewer", "approver"}.intersection(current_user.roles.split(",")):
-        raise HTTPException(status_code=403, detail="You can only publish your own runs")
+    check_run_access(run, current_user, "publish")
     if run.is_sample:
         raise HTTPException(status_code=400, detail="Sample output can't be published, because no AI model produced it")
 
@@ -152,9 +152,8 @@ def compare_runs(
     right = db.query(Run).filter(Run.run_id == right_run_id).first()
     if not left or not right:
         raise HTTPException(status_code=404, detail="Run not found")
-    roles = set(current_user.roles.split(","))
-    if not roles.intersection({"reviewer", "approver"}) and (left.run_by != current_user.user_id or right.run_by != current_user.user_id):
-        raise HTTPException(status_code=403, detail="You can only compare your own runs")
+    check_run_access(left, current_user, "compare")
+    check_run_access(right, current_user, "compare")
     left_output = left.output_text or left.blocked_reason or ""
     right_output = right.output_text or right.blocked_reason or ""
     diff = list(difflib.unified_diff(

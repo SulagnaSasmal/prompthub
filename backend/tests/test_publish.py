@@ -1,37 +1,14 @@
 """Publishing a run: who may do it, and what counts as posted to GitHub."""
-import uuid
-
 import httpx
 import pytest
 
 from app.core.config import settings
 from app.models.user import User
-from app.models.workflow_v2 import Run
 from app.models.workflow_v3 import ExportEvent
 from app.routers import workflow_v3
 
 PULL_REQUEST = "https://github.com/owner/repo/pull/7"
 REAL_CLIENT = httpx.Client
-
-
-@pytest.fixture()
-def run_id(client, db, sign_in):
-    """A run by 'owner' with real model output."""
-    headers = {"Authorization": f"Bearer {sign_in('owner', 'author')}"}
-    prompt_id = client.post("/api/v1/prompts", headers=headers, json={
-        "name": "P", "description": "d", "category": "Documentation", "subcategory": "s",
-        "target_model": "m", "risk_level": "Low", "tags": [],
-    }).json()["prompt_id"]
-    version_id = client.post(f"/api/v1/prompts/{prompt_id}/versions", headers=headers, json={
-        "version_number": "1.0", "prompt_text": "Summarize {{source}}", "change_summary": "c",
-        "variables": [{"name": "source", "label": "Source"}],
-    }).json()["version_id"]
-    value = client.post(f"/api/v1/versions/{version_id}/run", headers=headers, json={
-        "input_payload": {"source": "s"},
-    }).json()["run_id"]
-    db.query(Run).filter(Run.run_id == uuid.UUID(value)).update({"model": "real-model", "output_text": "Real"})
-    db.commit()
-    return value
 
 
 @pytest.fixture()
