@@ -102,6 +102,8 @@ def publish_run(
     run = db.query(Run).filter(Run.run_id == run_id).first()
     if not run or not run.output_text:
         raise HTTPException(status_code=404, detail="Runnable output not found")
+    if run.is_sample:
+        raise HTTPException(status_code=400, detail="Sample output can't be published, because no AI model produced it")
 
     status_value = "Drafted"
     target_reference = body.target_reference

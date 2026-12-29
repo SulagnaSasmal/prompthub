@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.models.workflow_v2 import Run
+from app.routers import workflow_v3
 from app.services import model_gateway
 
 
@@ -51,6 +52,36 @@ def promote(api, run_id):
     return [api("POST", f"/runs/{run_id}/promote-{kind}", {"note": "n"}).status_code for kind in ("example", "test")]
 
 
+@pytest.fixture()
+def comments(monkeypatch):
+    """GitHub comments that would have been posted."""
+    posted = []
+    monkeypatch.setattr(workflow_v3, "_publish_github_pr_comment", lambda url, text: posted.append(text) or url)
+    return posted
+
+
+def publish(api, run_id):
+    return [api("POST", f"/runs/{run_id}/publish", body) for body in (
+        {"target_type": "downloadable_run_package", "mode": "draft"},
+        {"target_type": "github_pr_comment", "target_reference": "https://github.com/o/r/pull/1", "mode": "publish"},
+    )]
+
+
+def test_sample_output_cannot_be_published(api, version_id, comments):
+    responses = publish(api, run(api, version_id)["run_id"])
+    assert [resp.status_code for resp in responses] == [400, 400]
+    assert "Sample output can't be published" in responses[0].json()["detail"]
+    assert comments == []
+    assert api("GET", "/export-events").json() == []
+
+
+def test_real_output_can_be_published(api, version_id, connect, comments):
+    connect(lambda *args: "Real")
+    responses = publish(api, run(api, version_id)["run_id"])
+    assert [(resp.status_code, resp.json()["status"]) for resp in responses] == [(201, "Drafted"), (201, "Published")]
+    assert comments == ["Real"]
+
+
 def test_without_a_model_the_output_is_a_labeled_sample(api, version_id):
     result = run(api, version_id)
     assert result["is_sample"] is True
@@ -68,6 +99,7 @@ def test_sample_output_from_before_labels_is_still_recognised(api, db, version_i
     })
     db.commit()
     assert promote(api, run_id) == [400, 400]
+    assert [resp.status_code for resp in publish(api, run_id)] == [400, 400]
 
 
 def test_connected_model_output_is_real(api, version_id, connect):

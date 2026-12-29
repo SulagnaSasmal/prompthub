@@ -92,13 +92,6 @@ def test_v3_integrations_review_queue_and_markdown_export(client, sign_in):
     assert compare_resp.status_code == 200
     assert compare_resp.json()["diff_lines"]
 
-    publish_resp = client.post(f"/api/v1/runs/{run_id}/publish", headers=_headers(token), json={
-        "target_type": "downloadable_run_package",
-        "mode": "draft",
-    })
-    assert publish_resp.status_code == 201
-    assert publish_resp.json()["status"] == "Drafted"
-
     transition_resp = client.post(f"/api/v1/versions/{version_id}/transition", headers=_headers(token), json={
         "to_status": "In Review",
         "comment": "Ready for review queue",

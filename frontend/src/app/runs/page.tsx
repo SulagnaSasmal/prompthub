@@ -37,12 +37,17 @@ export default function RunsPage() {
 
   async function publishRun(runId: string) {
     setMessage("");
-    const event = await api.workflows.publishRun(runId, {
-      target_type: publishTarget ? "github_pr_comment" : "downloadable_run_package",
-      target_reference: publishTarget || undefined,
-      mode: publishTarget ? "publish" : "draft",
-    });
-    setMessage(`Publish event saved: ${event.status}`);
+    setError("");
+    try {
+      const event = await api.workflows.publishRun(runId, {
+        target_type: publishTarget ? "github_pr_comment" : "downloadable_run_package",
+        target_reference: publishTarget || undefined,
+        mode: publishTarget ? "publish" : "draft",
+      });
+      setMessage(`Publish event saved: ${event.status}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The run could not be published.");
+    }
   }
 
   return (
@@ -133,7 +138,7 @@ export default function RunsPage() {
                     {run.blocked_reason || run.output_text?.slice(0, 180) || "No output"}
                   </td>
                   <td className="px-4 py-3">
-                    <button onClick={() => publishRun(run.run_id)} disabled={!run.output_text} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50">
+                    <button onClick={() => publishRun(run.run_id)} disabled={!run.output_text || run.is_sample} title={run.is_sample ? "Sample output can’t be published" : undefined} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50">
                       <Send className="h-3.5 w-3.5" />
                       Publish
                     </button>

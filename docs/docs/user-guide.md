@@ -126,7 +126,7 @@ The **quality score** in the top right is the mean of all evaluation runs for th
 5. Add at least one example of a good result, which approval needs. Run the version and click **Example** to save the result, or click **Write an Example** to enter one yourself.
 
 !!! note "Sample output"
-    If no AI model is connected, a run returns text marked as sample output. You can't save it as an example or a test case.
+    If no AI model is connected, a run returns text marked as sample output. You can't publish it, or save it as an example or a test case.
 
 Previous version's test cases are automatically copied forward as your starting test suite.
 
